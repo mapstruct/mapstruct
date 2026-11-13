@@ -2142,6 +2142,19 @@ public class Type extends ModelElement implements Comparable<Type> {
         }
 
         @Override
+        public boolean isSecondaryConstructor(ExecutableElement constructor) {
+            String constructorDescriptor = buildJvmConstructorDescriptor( constructor );
+            for ( KmConstructor kmConstructor : kotlinClassMetadata.getKmClass().getConstructors() ) {
+                JvmMethodSignature signature = JvmExtensionsKt.getSignature( kmConstructor );
+                if ( signature != null && signature.getDescriptor().equals( constructorDescriptor ) ) {
+                    return Attributes.isSecondary( kmConstructor );
+                }
+            }
+
+            return false;
+        }
+
+        @Override
         public List<? extends TypeMirror> getPermittedSubclasses() {
             List<String> sealedSubclassNames = kotlinClassMetadata.getKmClass().getSealedSubclasses();
             List<TypeMirror> permittedSubclasses = new ArrayList<>( sealedSubclassNames.size() );

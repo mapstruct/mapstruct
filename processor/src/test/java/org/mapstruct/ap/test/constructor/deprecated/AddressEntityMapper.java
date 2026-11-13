@@ -5,16 +5,11 @@
  */
 package org.mapstruct.ap.test.constructor.deprecated;
 
-import java.util.List;
-
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
 /**
- * Only the mapping between the lists is declared, so the mapping of the elements has to be generated. That is where
- * the compilation fails when the deprecated parameterless constructor is used for {@link AddressEntity}, because the
- * entity has no write accessors at all then.
- *
  * @author Oleg Babichev
  */
 @Mapper
@@ -22,5 +17,6 @@ public interface AddressEntityMapper {
 
     AddressEntityMapper INSTANCE = Mappers.getMapper( AddressEntityMapper.class );
 
-    List<AddressEntity> map(List<AddressDto> dtos);
+    @Mapping(target = "createdWithAllArguments", ignore = true)
+    AddressEntity map(AddressDto dto);
 }
