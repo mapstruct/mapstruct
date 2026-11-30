@@ -1117,10 +1117,10 @@ public class Type extends ModelElement implements Comparable<Type> {
      * Matching occurs on:
      * <ol>
      * <li>The generic type parameter type of the collection should match the adder method argument</li>
-     * <li>When there are more candidates, property name is made singular (as good as is possible). This routine
+     * <li>Property name is made singular (as good as is possible, including Dali singularization rules). This routine
      * looks for a matching add method name.</li>
-     * <li>The singularization rules of Dali are used to make a property name singular. This routine
-     * looks for a matching add method name.</li>
+     * <li>If no singularized match is found, this routine looks for an add method matching the property name as-is
+     * (e.g. {@code addTeeth} for {@code teeth}).</li>
      * </ol>
      *
      * @param collectionProperty property type (assumed collection) to find  the adder method for
@@ -1146,13 +1146,17 @@ public class Type extends ModelElement implements Comparable<Type> {
             return null;
         }
 
-        if ( candidates.size() == 1 ) {
-            return candidates.get( 0 );
+        String singularPropertyName = Nouns.singularize( pluralPropertyName );
+        for ( Accessor candidate : candidates ) {
+            String elementName = accessorNaming.getElementNameForAdder( candidate );
+            if ( singularPropertyName.equals( elementName ) ) {
+                return candidate;
+            }
         }
 
         for ( Accessor candidate : candidates ) {
             String elementName = accessorNaming.getElementNameForAdder( candidate );
-            if ( elementName != null && elementName.equals( Nouns.singularize( pluralPropertyName ) ) ) {
+            if ( pluralPropertyName.equals( elementName ) ) {
                 return candidate;
             }
         }
