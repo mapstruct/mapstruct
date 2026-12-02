@@ -5,6 +5,7 @@
  */
 package org.mapstruct.ap.test.nullcheck.jspecify;
 
+import java.util.ArrayList;
 import javax.annotation.processing.Generated;
 
 @Generated(
@@ -19,7 +20,7 @@ public class JSpecifyCollectionPropertyMapperImpl implements JSpecifyCollectionP
 
         NullMarkedCollectionTargetBean nullMarkedCollectionTargetBean = new NullMarkedCollectionTargetBean();
 
-        nullMarkedCollectionTargetBean.setValues( source.getValues() );
+        nullMarkedCollectionTargetBean.setValues( new ArrayList<>( source.getValues() ) );
 
         return nullMarkedCollectionTargetBean;
     }

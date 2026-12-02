@@ -219,6 +219,7 @@ public class CollectionAssignmentBuilder {
                     result,
                     method.getThrownTypes(),
                     targetType,
+                    ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment()
                 );
             }
