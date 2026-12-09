@@ -31,6 +31,7 @@ import javax.lang.model.util.ElementFilter;
 import org.mapstruct.ap.internal.conversion.ConversionProvider;
 import org.mapstruct.ap.internal.conversion.Conversions;
 import org.mapstruct.ap.internal.gem.ReportingPolicyGem;
+import org.mapstruct.ap.internal.gem.StringToEnumMappingStrategyGem;
 import org.mapstruct.ap.internal.model.Field;
 import org.mapstruct.ap.internal.model.ForgedMethodHistory;
 import org.mapstruct.ap.internal.model.HelperMethod;
@@ -432,6 +433,9 @@ public class MappingResolverImpl implements MappingResolver {
         }
 
         private ConversionAssignment resolveViaConversion(Type sourceType, Type targetType) {
+            if ( isDisallowedStringToEnumConversion( sourceType, targetType ) ) {
+                return null;
+            }
 
             ConversionProvider conversionProvider = conversions.getConversion( sourceType, targetType );
             if ( conversionProvider == null ) {
@@ -467,6 +471,16 @@ public class MappingResolverImpl implements MappingResolver {
                 return new ConversionAssignment( sourceType, targetType, conversion );
             }
             return null;
+        }
+
+        private boolean isDisallowedStringToEnumConversion(Type sourceType, Type targetType) {
+            if ( mappingMethod.getOptions().getMapper().getStringToEnumMappingStrategy()
+                != StringToEnumMappingStrategyGem.DISALLOW_MAPPING ) {
+                return false;
+            }
+            Type effectiveSource = sourceType.isOptionalType() ? sourceType.getOptionalBaseType() : sourceType;
+            Type effectiveTarget = targetType.isOptionalType() ? targetType.getOptionalBaseType() : targetType;
+            return effectiveSource.isString() && effectiveTarget.isEnumType();
         }
 
         private boolean isCandidateForMapping(Method methodCandidate) {
