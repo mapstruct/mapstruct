@@ -108,9 +108,11 @@ class OptionalUpdateTest {
         target = new Target();
         OptionalUpdateNullValuePropertyIgnoreMapper.INSTANCE.map( new Source(), target );
         assertThat( target.getNonOptionalToOptional() ).hasValue( "initial" );
-        assertThat( target.getOptionalToOptional() ).hasValue( "initial" );
+        // An explicitly empty Optional clears the target property (see #4128),
+        // while a null source property keeps the existing value.
+        assertThat( target.getOptionalToOptional() ).isEmpty();
         assertThat( target.publicNonOptionalToOptional ).hasValue( "initial" );
-        assertThat( target.publicOptionalToOptional ).hasValue( "initial" );
+        assertThat( target.publicOptionalToOptional ).isEmpty();
 
 
     }

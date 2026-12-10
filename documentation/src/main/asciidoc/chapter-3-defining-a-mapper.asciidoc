@@ -901,8 +901,8 @@ public void updateProduct(ProductUpdateDto dto, Product product) {
 When working with `Optional` types, MapStruct's null value mapping strategies behave as follows:
 
 * For `Optional` return types: `NullValueMappingStrategy.RETURN_DEFAULT` will return `Optional.empty()` instead of `null`
-* For `Optional` properties: When a source property `Optional` is empty, `NullValuePropertyMappingStrategy` determines whether to skip the property, set it to null/empty, or use a default value
-* `IGNORE` strategy: When a source `Optional` is empty, the target property is not updated
+* For `Optional` properties: When a source property `Optional` is `null`, `NullValuePropertyMappingStrategy` determines whether to skip the property, set it to null/empty, or use a default value. An explicitly empty `Optional` is passed on to an `Optional` target.
+* `IGNORE` strategy: When a source `Optional` is `null`, the target property is not updated. When it is explicitly empty, the empty value is passed on to an `Optional` target, clearing it.
 * `SET_TO_NULL` strategy: When a source `Optional` is empty, the target property is set to `null` (for non-`Optional` targets) or `Optional.empty()` (for `Optional` targets)
 * `SET_TO_DEFAULT` strategy: When a source `Optional` is empty, the target property is set to its default value
 
@@ -919,7 +919,7 @@ public interface ProductMapper {
 ----
 ====
 
-With the `IGNORE` strategy, when Optional properties are empty, they won't overwrite existing target values.
+With the `IGNORE` strategy, when Optional properties are `null`, they won't overwrite existing target values. An explicitly empty `Optional` clears an `Optional` target property instead.
 
 [[optional-builders-constructors]]
 ==== Optional with Builders and Constructors

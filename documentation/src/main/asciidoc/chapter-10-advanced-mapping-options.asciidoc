@@ -272,10 +272,10 @@ null check, regardless of the value of the `NullValuePropertyMappingStrategy`, t
 
 [NOTE]
 ====
-When working with `java.util.Optional` types, `NullValuePropertyMappingStrategy` applies to empty Optionals in the same way it applies to null values.
-An empty `Optional` (i.e., `Optional.isEmpty()` returns `true`) is treated similarly to a `null` value for the purposes of this strategy. For example:
+When working with `java.util.Optional` types, `NullValuePropertyMappingStrategy` distinguishes between a `null` `Optional` reference and an explicitly empty `Optional`.
+A `null` `Optional` is treated like a `null` value for the purposes of this strategy, while an explicitly empty `Optional` is passed on to an `Optional` target. For example:
 
-* With `IGNORE` strategy: an empty `Optional` source property will not update the target property
+* With `IGNORE` strategy: a `null` `Optional` source property will not update the target property, while an empty `Optional` source property clears an `Optional` target property (sets `Optional.empty()`). When the value is unwrapped into a non-`Optional` target, an empty `Optional` has no value to map and the target property is not updated.
 * With `SET_TO_NULL` strategy: an empty `Optional` source will set the target to `null` (for non-`Optional` targets) or `Optional.empty()` (for Optional targets)
 * With `SET_TO_DEFAULT` strategy: an empty `Optional` source will set the target to its default value
 

@@ -161,6 +161,7 @@ public class PropertyMapping extends ModelElement {
         private boolean forgedNamedBased = true;
         private NullValueCheckStrategyGem nvcs;
         private NullValuePropertyMappingStrategyGem nvpms;
+        private boolean nvpmsIsIgnore;
 
         PropertyMappingBuilder() {
             super( PropertyMappingBuilder.class );
@@ -228,6 +229,10 @@ public class PropertyMapping extends ModelElement {
             if ( method.isUpdateMethod() ) {
                 this.nvpms = options.getNullValuePropertyMappingStrategy();
             }
+            // NullValuePropertyMappingStrategy only applies to update methods, except for the
+            // Optional presence check below (see #4128), which also needs the strategy for
+            // non-update methods.
+            this.nvpmsIsIgnore = options.getNullValuePropertyMappingStrategy() == IGNORE;
             return this;
         }
 
@@ -932,7 +937,48 @@ public class PropertyMapping extends ModelElement {
                     }
                 }
             }
+
+            if ( sourcePresenceChecker == null ) {
+                sourcePresenceChecker = getIgnoreOptionalPresenceCheck( sourceReference, sourceRHS );
+            }
+
             return sourcePresenceChecker;
+        }
+
+        /**
+         * With {@link org.mapstruct.NullValuePropertyMappingStrategy#IGNORE} a {@code null} {@code Optional}
+         * source must be skipped, while {@code Optional.empty()} must still be passed on to an
+         * {@code Optional} target (three-state patch semantics, see #4128). The default check for an
+         * {@code Optional} source is {@code isPresent()}, which throws on a {@code null} {@code Optional}
+         * and swallows an explicitly empty one. When the value is unwrapped into a non-{@code Optional}
+         * target the {@code null} check is combined with the presence check instead.
+         * {@link org.mapstruct.NullValueCheckStrategy#ALWAYS} is left to #4124.
+         */
+        private PresenceCheck getIgnoreOptionalPresenceCheck(SourceReference sourceReference, SourceRHS sourceRHS) {
+            if ( !nvpmsIsIgnore || nvcs == ALWAYS || sourceReference.isNested()
+                || sourceReference.getPropertyEntries().isEmpty() ) {
+                // Only a direct property read can be safely repeated within the presence check
+                return null;
+            }
+
+            Type sourceType = sourceRHS.getSourceType();
+            if ( sourceType == null || !sourceType.isOptionalType() ) {
+                return null;
+            }
+
+            if ( getSourceJSpecifyNullability() == NullabilityResolver.Nullability.NON_NULL ) {
+                // JSpecify annotations take precedence
+                return null;
+            }
+
+            String reference = sourceRHS.getSourceReference();
+            if ( targetType != null && targetType.isOptionalType() ) {
+                return new NullPresenceCheck( reference );
+            }
+            return new AllPresenceChecksPresenceCheck( Arrays.asList(
+                new NullPresenceCheck( reference ),
+                new OptionalPresenceCheck( reference, ctx.getVersionInformation() )
+            ) );
         }
 
         private Assignment forgeStreamMapping(Type sourceType, Type targetType, SourceRHS source) {
