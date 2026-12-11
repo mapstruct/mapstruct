@@ -8,6 +8,10 @@ package org.mapstruct.ap.internal.model;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.Name;
+import javax.lang.model.type.DeclaredType;
 
 import org.mapstruct.ap.internal.gem.ConditionStrategyGem;
 import org.mapstruct.ap.internal.model.common.Parameter;
@@ -23,7 +27,9 @@ import org.mapstruct.ap.internal.model.source.selector.SelectedMethod;
 import org.mapstruct.ap.internal.model.source.selector.SelectionContext;
 import org.mapstruct.ap.internal.model.source.selector.SelectionCriteria;
 import org.mapstruct.ap.internal.util.Message;
+import org.mapstruct.ap.internal.util.MessageConstants;
 import org.mapstruct.ap.internal.util.NullabilityResolver;
+import org.mapstruct.ap.internal.util.Strings;
 
 /**
  * Factory for creating {@link PresenceCheck}s.
@@ -39,15 +45,22 @@ public final class PresenceCheckMethodResolver {
     public static PresenceCheck getPresenceCheck(
         Method method,
         SelectionParameters selectionParameters,
+        AnnotationMirror positionHint,
         MappingBuilderContext ctx
     ) {
+        SelectionContext selectionContext =
+            SelectionContext.forPresenceCheckMethods( method, selectionParameters, ctx.getTypeFactory() );
         List<SelectedMethod<SourceMethod>> matchingMethods = findMatchingMethods(
             method,
-            SelectionContext.forPresenceCheckMethods( method, selectionParameters, ctx.getTypeFactory() ),
+            selectionContext,
             ctx
         );
 
         if ( matchingMethods.isEmpty() ) {
+            SelectionCriteria selectionCriteria = selectionContext.getSelectionCriteria();
+            if ( selectionCriteria.hasQualfiers() ) {
+                printQualifierMessage( method, positionHint, selectionCriteria, ctx );
+            }
             return null;
         }
 
@@ -130,6 +143,50 @@ public final class PresenceCheckMethodResolver {
 
         return new MethodReferencePresenceCheck( methodReference );
 
+    }
+
+    private static void printQualifierMessage(Method method, AnnotationMirror positionHint,
+                                              SelectionCriteria selectionCriteria, MappingBuilderContext ctx) {
+
+        List<String> annotations = selectionCriteria.getQualifiers().stream()
+            .filter( DeclaredType.class::isInstance )
+            .map( DeclaredType.class::cast )
+            .map( DeclaredType::asElement )
+            .map( Element::getSimpleName )
+            .map( Name::toString )
+            .map( a -> "@" + a )
+            .collect( Collectors.toList() );
+        List<String> names = selectionCriteria.getQualifiedByNames();
+        boolean sourceParameterCheck = selectionCriteria.isSourceParameterCheckRequired();
+
+        if ( !annotations.isEmpty() && !names.isEmpty() ) {
+            ctx.getMessager().printMessage(
+                method.getExecutable(),
+                positionHint,
+                sourceParameterCheck ? Message.GENERAL_NO_QUALIFYING_SOURCE_PARAMETER_CHECK_METHOD_COMBINED :
+                    Message.GENERAL_NO_QUALIFYING_PRESENCE_CHECK_METHOD_COMBINED,
+                Strings.join( names, MessageConstants.AND ),
+                Strings.join( annotations, MessageConstants.AND )
+            );
+        }
+        else if ( !annotations.isEmpty() ) {
+            ctx.getMessager().printMessage(
+                method.getExecutable(),
+                positionHint,
+                sourceParameterCheck ? Message.GENERAL_NO_QUALIFYING_SOURCE_PARAMETER_CHECK_METHOD_ANNOTATION :
+                    Message.GENERAL_NO_QUALIFYING_PRESENCE_CHECK_METHOD_ANNOTATION,
+                Strings.join( annotations, MessageConstants.AND )
+            );
+        }
+        else {
+            ctx.getMessager().printMessage(
+                method.getExecutable(),
+                positionHint,
+                sourceParameterCheck ? Message.GENERAL_NO_QUALIFYING_SOURCE_PARAMETER_CHECK_METHOD_NAMED :
+                    Message.GENERAL_NO_QUALIFYING_PRESENCE_CHECK_METHOD_NAMED,
+                Strings.join( names, MessageConstants.AND )
+            );
+        }
     }
 
     private static List<SelectedMethod<SourceMethod>> findMatchingMethods(
