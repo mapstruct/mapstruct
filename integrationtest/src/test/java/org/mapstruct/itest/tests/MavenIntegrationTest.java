@@ -166,6 +166,14 @@ public class MavenIntegrationTest {
     void kotlinFullFeatureTest() {
     }
 
+    @ProcessorTest(baseDir = "kotlinKaptNoArgTest", processorTypes = {
+        ProcessorTest.ProcessorType.JAVAC_WITH_PATHS
+    })
+    @DisabledForJreRange(min = JRE.JAVA_26)
+    // See https://github.com/mapstruct/mapstruct/issues/3960
+    void kotlinKaptNoArgTest() {
+    }
+
     @ProcessorTest(baseDir = "simpleTest")
     void simpleTest() {
     }

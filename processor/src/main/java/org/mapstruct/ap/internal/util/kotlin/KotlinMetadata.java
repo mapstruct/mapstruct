@@ -22,5 +22,16 @@ public interface KotlinMetadata {
 
     ExecutableElement determinePrimaryConstructor(List<ExecutableElement> constructors);
 
+    /**
+     * Whether the given constructor is a secondary constructor in Kotlin, i.e. it is not the primary constructor of
+     * the class. Constructors that are not part of the Kotlin metadata at all (e.g. the overloads generated for
+     * {@code @JvmOverloads}) are not considered secondary.
+     *
+     * @param constructor the constructor to check
+     *
+     * @return {@code true} if the constructor is a secondary Kotlin constructor, {@code false} otherwise
+     */
+    boolean isSecondaryConstructor(ExecutableElement constructor);
+
     List<? extends TypeMirror> getPermittedSubclasses();
 }
