@@ -20,6 +20,10 @@
 ### Documentation
 
 * Fix typo in `@BeforeMapping` Javadoc (#4095)
+* Add `@since 1.7` to the API added in 1.7
+* Document `subclassExhaustiveException` in the subclass mapping section
+* Use switch expressions in the generated code examples for value mappings
+* Document that deprecated secondary constructors of Kotlin types are not considered for constructor selection (#3960)
 * Document the nullability rules for method calls, container mappings and value mappings, and the JSpecify annotations in the generated code (#4131)
 
 ### Build
@@ -27,7 +31,7 @@
 * Pin GitHub Actions to commit SHAs and add Dependabot (#4083)
 * Add JReleaser permissions for closing the milestone and a GitHub pre-release pattern
 * Remove Java 9 code from integration tests (#4096)
-* Update Guava to 33.7.2-jre and plexus-utils to 3.6.1 (#4167, #4085)
+* Update Guava to 33.7.2-jre, plexus-utils to 3.6.1 and Freemarker to 2.3.35 (#4167, #4085, #4134)
 * Update GitHub Actions (#4090, #4100, #4140)
 
 ### Behaviour Change

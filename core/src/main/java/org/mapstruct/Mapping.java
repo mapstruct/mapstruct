@@ -204,6 +204,8 @@ public @interface Mapping {
      * If no locale is specified, the system's default locale will be used.
      *
      * @return A string representing the locale to be used when formatting dates or numbers.
+     *
+     * @since 1.7
      */
     String locale() default "";
 
