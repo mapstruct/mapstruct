@@ -41,6 +41,7 @@ import java.lang.annotation.Target;
  * </code></pre>
  *
  * @author Ivashin Aleksey
+ * @since 1.7
  */
 @Repeatable(IgnoredList.class)
 @Retention(RetentionPolicy.CLASS)

@@ -10,7 +10,7 @@ package org.mapstruct;
  *
  * @author Raimund Klein
  *
- * @since 1.7.0
+ * @since 1.7
  */
 public enum ClassAccessibility {
     /**

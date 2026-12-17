@@ -141,6 +141,30 @@ In the case that the `Fruit` is an abstract class or an interface, you would get
 To allow mappings for abstract classes or interfaces you need to set the `subclassExhaustiveStrategy` to `RUNTIME_EXCEPTION`, you can do this at the `@MapperConfig`, `@Mapper` or `@BeanMapping` annotations. If you then pass a `GrapeDto` an `IllegalArgumentException` will be thrown because it is unknown how to map a `GrapeDto`.
 Adding the missing (`@SubclassMapping`) for it will fix that.
 
+The exception that is thrown can be changed with `subclassExhaustiveException`, which can also be set at the `@MapperConfig`, `@Mapper` or `@BeanMapping` annotations.
+The exception class needs a constructor that takes the exception message as a single `String` argument.
+
+.Throwing a custom exception for unknown subclasses
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+@Mapper(
+    subclassExhaustiveStrategy = SubclassExhaustiveStrategy.RUNTIME_EXCEPTION,
+    subclassExhaustiveException = UnsupportedFruitException.class
+)
+public interface FruitMapper {
+
+    @SubclassMapping( source = AppleDto.class, target = Apple.class )
+    @SubclassMapping( source = BananaDto.class, target = Banana.class )
+    Fruit map( FruitDto source );
+
+}
+----
+====
+
+With this mapper, passing a `GrapeDto` results in an `UnsupportedFruitException`.
+
 <<selection-based-on-qualifiers>> can be used to further control which methods may be chosen to map a specific subclass. For that, you will need to use one of `SubclassMapping#qualifiedByName` or `SubclassMapping#qualifiedBy`.
 
 [TIP]

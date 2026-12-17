@@ -1,6 +1,7 @@
 ﻿Contributors
 ============
 
+Agustin Ranieri - https://github.com/RaniAgus
 Aleksey Ivashin - https://github.com/xumk
 Alexandr Shalugin - https://github.com/shalugin
 Amine Touzani - https://github.com/ttzn
@@ -20,6 +21,7 @@ Cindy Wang - https://github.com/birdfriend
 Cornelius Dirmeier - https://github.com/cornzy
 Dennis Melzer - https://github.com/
 David Feinblum - https://github.com/dvfeinblum
+Danila Dolgov - https://github.com/MoXuToS
 Darren Rambaud - https://github.com/xyzst
 Dekel Pilli - https://github.com/dekelpilli
 Dilip Krishnan - https://github.com/dilipkrish
@@ -53,6 +55,7 @@ Michael Pardo - https://github.com/pardom
 Muhammad Usama - https://github.com/the-mgi
 Mustafa Caylak - https://github.com/luxmeter
 Neale Upstone - https://github.com/nealeu
+Oleg Babichev - https://github.com/obabichevjb
 Oliver Ehrenmüller - https://github.com/greuelpirat
 Oliver Erhart - https://github.com/thunderhook
 Paul Strugnell - https://github.com/ps-powa
@@ -66,6 +69,7 @@ Roel Mangelschots - https://github.com/rmschots
 Ritesh Chopade - https://github.com/codeswithritesh
 Richard Lea - https://github.com/chigix
 Roman Obolonskyi - https://github.com/Obolrom
+sakshichitnis27 - https://github.com/sakshichitnis27
 Samil Can - https://github.com/SamilCan
 Saheb Preet Singh - https://github.com/sahebpreet
 Samuel Wright - https://github.com/samwright
