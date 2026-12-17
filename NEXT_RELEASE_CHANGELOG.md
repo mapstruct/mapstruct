@@ -30,6 +30,7 @@
 
 * Pin GitHub Actions to commit SHAs and add Dependabot (#4083)
 * Add JReleaser permissions for closing the milestone and a GitHub pre-release pattern
+* Harden the release workflow: run it in an approval-gated `release` environment, default to no permissions, disable the Maven cache, validate the version inputs and use the website update script from the release tag
 * Remove Java 9 code from integration tests (#4096)
 * Update Guava to 33.7.2-jre, plexus-utils to 3.6.1 and Freemarker to 2.3.35 (#4167, #4085, #4134)
 * Update GitHub Actions (#4090, #4100, #4140)
