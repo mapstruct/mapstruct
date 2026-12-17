@@ -62,7 +62,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( source.getOffsetTime() != null ) {
             target.setOffsetTime( dateTimeFormatter_HH_mm_xxx_01496457550.format( source.getOffsetTime() ) );
         }
-        target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        if ( source.getForCalendarConversion() != null ) {
+            target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        }
         if ( source.getForDateConversionWithZonedDateTime() != null ) {
             target.setForDateConversionWithZonedDateTime( Date.from( source.getForDateConversionWithZonedDateTime().toInstant() ) );
         }
@@ -120,7 +122,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( source.getOffsetTime() != null ) {
             target.setOffsetTime( dateTimeFormatter_HH_mm_xxx_01496457550.format( source.getOffsetTime() ) );
         }
-        target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        if ( source.getForCalendarConversion() != null ) {
+            target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        }
         if ( source.getForDateConversionWithZonedDateTime() != null ) {
             target.setForDateConversionWithZonedDateTime( Date.from( source.getForDateConversionWithZonedDateTime().toInstant() ) );
         }
@@ -178,7 +182,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( source.getOffsetTime() != null ) {
             target.setOffsetTime( DateTimeFormatter.ISO_OFFSET_TIME.format( source.getOffsetTime() ) );
         }
-        target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        if ( source.getForCalendarConversion() != null ) {
+            target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        }
         if ( source.getForDateConversionWithZonedDateTime() != null ) {
             target.setForDateConversionWithZonedDateTime( Date.from( source.getForDateConversionWithZonedDateTime().toInstant() ) );
         }
@@ -236,7 +242,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( source.getOffsetTime() != null ) {
             target.setOffsetTime( DateTimeFormatter.ISO_OFFSET_TIME.format( source.getOffsetTime() ) );
         }
-        target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        if ( source.getForCalendarConversion() != null ) {
+            target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        }
         if ( source.getForDateConversionWithZonedDateTime() != null ) {
             target.setForDateConversionWithZonedDateTime( Date.from( source.getForDateConversionWithZonedDateTime().toInstant() ) );
         }
@@ -294,7 +302,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( source.getOffsetTime() != null ) {
             target.setOffsetTime( DateTimeFormatter.ISO_OFFSET_TIME.format( source.getOffsetTime() ) );
         }
-        target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        if ( source.getForCalendarConversion() != null ) {
+            target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        }
         if ( source.getForDateConversionWithZonedDateTime() != null ) {
             target.setForDateConversionWithZonedDateTime( Date.from( source.getForDateConversionWithZonedDateTime().toInstant() ) );
         }
@@ -352,7 +362,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( source.getOffsetTime() != null ) {
             target.setOffsetTime( DateTimeFormatter.ISO_OFFSET_TIME.format( source.getOffsetTime() ) );
         }
-        target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        if ( source.getForCalendarConversion() != null ) {
+            target.setForCalendarConversion( zonedDateTimeToCalendar( source.getForCalendarConversion() ) );
+        }
         if ( source.getForDateConversionWithZonedDateTime() != null ) {
             target.setForDateConversionWithZonedDateTime( Date.from( source.getForDateConversionWithZonedDateTime().toInstant() ) );
         }
@@ -410,7 +422,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( target.getOffsetTime() != null ) {
             source.setOffsetTime( OffsetTime.parse( target.getOffsetTime(), dateTimeFormatter_HH_mm_xxx_01496457550 ) );
         }
-        source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        if ( target.getForCalendarConversion() != null ) {
+            source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        }
         if ( target.getForDateConversionWithZonedDateTime() != null ) {
             source.setForDateConversionWithZonedDateTime( ZonedDateTime.ofInstant( target.getForDateConversionWithZonedDateTime().toInstant(), ZoneId.systemDefault() ) );
         }
@@ -468,7 +482,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( target.getOffsetTime() != null ) {
             source.setOffsetTime( OffsetTime.parse( target.getOffsetTime() ) );
         }
-        source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        if ( target.getForCalendarConversion() != null ) {
+            source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        }
         if ( target.getForDateConversionWithZonedDateTime() != null ) {
             source.setForDateConversionWithZonedDateTime( ZonedDateTime.ofInstant( target.getForDateConversionWithZonedDateTime().toInstant(), ZoneId.systemDefault() ) );
         }
@@ -526,7 +542,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( target.getOffsetTime() != null ) {
             source.setOffsetTime( OffsetTime.parse( target.getOffsetTime() ) );
         }
-        source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        if ( target.getForCalendarConversion() != null ) {
+            source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        }
         if ( target.getForDateConversionWithZonedDateTime() != null ) {
             source.setForDateConversionWithZonedDateTime( ZonedDateTime.ofInstant( target.getForDateConversionWithZonedDateTime().toInstant(), ZoneId.systemDefault() ) );
         }
@@ -584,7 +602,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( target.getOffsetTime() != null ) {
             source.setOffsetTime( OffsetTime.parse( target.getOffsetTime() ) );
         }
-        source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        if ( target.getForCalendarConversion() != null ) {
+            source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        }
         if ( target.getForDateConversionWithZonedDateTime() != null ) {
             source.setForDateConversionWithZonedDateTime( ZonedDateTime.ofInstant( target.getForDateConversionWithZonedDateTime().toInstant(), ZoneId.systemDefault() ) );
         }
@@ -642,7 +662,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( target.getOffsetTime() != null ) {
             source.setOffsetTime( OffsetTime.parse( target.getOffsetTime() ) );
         }
-        source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        if ( target.getForCalendarConversion() != null ) {
+            source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        }
         if ( target.getForDateConversionWithZonedDateTime() != null ) {
             source.setForDateConversionWithZonedDateTime( ZonedDateTime.ofInstant( target.getForDateConversionWithZonedDateTime().toInstant(), ZoneId.systemDefault() ) );
         }
@@ -700,7 +722,9 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         if ( target.getOffsetTime() != null ) {
             source.setOffsetTime( OffsetTime.parse( target.getOffsetTime(), dateTimeFormatter_HH_mm_xxx_01496457550 ) );
         }
-        source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        if ( target.getForCalendarConversion() != null ) {
+            source.setForCalendarConversion( calendarToZonedDateTime( target.getForCalendarConversion() ) );
+        }
         if ( target.getForDateConversionWithZonedDateTime() != null ) {
             source.setForDateConversionWithZonedDateTime( ZonedDateTime.ofInstant( target.getForDateConversionWithZonedDateTime().toInstant(), ZoneId.systemDefault() ) );
         }
@@ -733,20 +757,12 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
     }
 
     private Calendar zonedDateTimeToCalendar(ZonedDateTime dateTime) {
-        if ( dateTime == null ) {
-            return null;
-        }
-
         Calendar instance = Calendar.getInstance( TimeZone.getTimeZone( dateTime.getZone() ) );
         instance.setTimeInMillis( dateTime.toInstant().toEpochMilli() );
         return instance;
     }
 
     private ZonedDateTime calendarToZonedDateTime(Calendar cal) {
-        if ( cal == null ) {
-            return null;
-        }
-
         return ZonedDateTime.ofInstant( cal.toInstant(), cal.getTimeZone().toZoneId() );
     }
 }
