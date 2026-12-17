@@ -5,6 +5,7 @@
  */
 package org.mapstruct.itest.kotlin.noarg;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class KotlinKaptNoArgTest {
     @Test
     void shouldMapIterableThroughPrimaryConstructor() {
         List<AddressEntity> entities = AddressMapper.INSTANCE.toEntities(
-            List.of( new AddressDto( "Sesame Street", "New York" ) )
+            Collections.singletonList( new AddressDto( "Sesame Street", "New York" ) )
         );
 
         assertThat( entities )
