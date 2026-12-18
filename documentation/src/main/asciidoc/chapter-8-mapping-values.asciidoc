@@ -43,26 +43,25 @@ public class OrderMapperImpl implements OrderMapper {
             return null;
         }
 
-        ExternalOrderType externalOrderType_;
+        ExternalOrderType externalOrderType = switch ( orderType ) {
+            case EXTRA -> ExternalOrderType.SPECIAL;
+            case STANDARD -> ExternalOrderType.DEFAULT;
+            case NORMAL -> ExternalOrderType.DEFAULT;
+            case RETAIL -> ExternalOrderType.RETAIL;
+            case B2B -> ExternalOrderType.B2B;
+        };
 
-        switch ( orderType ) {
-            case EXTRA: externalOrderType_ = ExternalOrderType.SPECIAL;
-            break;
-            case STANDARD: externalOrderType_ = ExternalOrderType.DEFAULT;
-            break;
-            case NORMAL: externalOrderType_ = ExternalOrderType.DEFAULT;
-            break;
-            case RETAIL: externalOrderType_ = ExternalOrderType.RETAIL;
-            break;
-            case B2B: externalOrderType_ = ExternalOrderType.B2B;
-            break;
-            default: throw new IllegalArgumentException( "Unexpected enum constant: " + orderType );
-        }
-
-        return externalOrderType_;
+        return externalOrderType;
     }
 }
 ----
+====
+
+[NOTE]
+====
+When the source level of the compilation is Java 14 or later, MapStruct generates a switch expression, as shown above.
+When all constants of the source enum are mapped, no `default` branch is generated.
+For older source levels, a classic `switch` statement with a `default` branch is generated instead.
 ====
 By default an error will be raised by MapStruct in case a constant of the source enum type does not have a corresponding constant with the same name in the target type and also is not mapped to another constant via `@ValueMapping`. This ensures that all constants are mapped in a safe and predictable manner. The generated
 mapping method will throw an `IllegalStateException` if for some reason an unrecognized source value occurs.
@@ -120,19 +119,14 @@ public class SpecialOrderMapperImpl implements SpecialOrderMapper {
             return ExternalOrderType.DEFAULT;
         }
 
-        ExternalOrderType externalOrderType_;
+        ExternalOrderType externalOrderType = switch ( orderType ) {
+            case STANDARD -> null;
+            case RETAIL -> ExternalOrderType.RETAIL;
+            case B2B -> ExternalOrderType.B2B;
+            default -> ExternalOrderType.SPECIAL;
+        };
 
-        switch ( orderType ) {
-            case STANDARD: externalOrderType_ = null;
-            break;
-            case RETAIL: externalOrderType_ = ExternalOrderType.RETAIL;
-            break;
-            case B2B: externalOrderType_ = ExternalOrderType.B2B;
-            break;
-            default: externalOrderType_ = ExternalOrderType.SPECIAL;
-        }
-
-        return externalOrderType_;
+        return externalOrderType;
     }
 }
 ----
@@ -174,14 +168,11 @@ public class SpecialOrderMapperImpl implements SpecialOrderMapper {
             return null;
         }
 
-        ExternalOrderType externalOrderType;
-
-        switch ( orderType ) {
-            case STANDARD: externalOrderType = ExternalOrderType.DEFAULT;
-            break;
-            case C2C: throw new IllegalArgumentException( "Unexpected enum constant: " + orderType );
-            default: throw new IllegalArgumentException( "Unexpected enum constant: " + orderType );
-        }
+        ExternalOrderType externalOrderType = switch ( orderType ) {
+            case STANDARD -> ExternalOrderType.DEFAULT;
+            case C2C -> throw new IllegalArgumentException( "Unexpected enum constant: " + orderType );
+            default -> throw new IllegalArgumentException( "Unexpected enum constant: " + orderType );
+        };
 
         return externalOrderType;
     }
@@ -267,15 +258,10 @@ public class CheeseSuffixMapperImpl implements CheeseSuffixMapper {
             return null;
         }
 
-        CheeseTypeSuffixed cheeseTypeSuffixed;
-
-        switch ( cheese ) {
-            case BRIE: cheeseTypeSuffixed = CheeseTypeSuffixed.BRIE_TYPE;
-            break;
-            case ROQUEFORT: cheeseTypeSuffixed = CheeseTypeSuffixed.ROQUEFORT_TYPE;
-            break;
-            default: throw new IllegalArgumentException( "Unexpected enum constant: " + cheese );
-        }
+        CheeseTypeSuffixed cheeseTypeSuffixed = switch ( cheese ) {
+            case BRIE -> CheeseTypeSuffixed.BRIE_TYPE;
+            case ROQUEFORT -> CheeseTypeSuffixed.ROQUEFORT_TYPE;
+        };
 
         return cheeseTypeSuffixed;
     }
@@ -286,15 +272,10 @@ public class CheeseSuffixMapperImpl implements CheeseSuffixMapper {
             return null;
         }
 
-        CheeseType cheeseType;
-
-        switch ( cheese ) {
-            case BRIE_TYPE: cheeseType = CheeseType.BRIE;
-            break;
-            case ROQUEFORT_TYPE: cheeseType = CheeseType.ROQUEFORT;
-            break;
-            default: throw new IllegalArgumentException( "Unexpected enum constant: " + cheese );
-        }
+        CheeseType cheeseType = switch ( cheese ) {
+            case BRIE_TYPE -> CheeseType.BRIE;
+            case ROQUEFORT_TYPE -> CheeseType.ROQUEFORT;
+        };
 
         return cheeseType;
     }

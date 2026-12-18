@@ -40,6 +40,7 @@ import java.lang.annotation.Target;
  * </code></pre>
  *
  * @author Ivashin Aleksey
+ * @since 1.7
  */
 @Retention(RetentionPolicy.CLASS)
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE })

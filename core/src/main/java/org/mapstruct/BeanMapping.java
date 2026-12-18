@@ -141,6 +141,8 @@ public @interface BeanMapping {
      *
      * @return the exception class to throw when missing implementations are found.
      *         Defaults to {@link IllegalArgumentException}.
+     *
+     * @since 1.7
      */
     Class<? extends Exception> subclassExhaustiveException() default IllegalArgumentException.class;
 
