@@ -45,6 +45,7 @@ import org.mapstruct.ap.internal.util.Collections;
 import org.mapstruct.ap.internal.util.ElementUtils;
 import org.mapstruct.ap.internal.util.Extractor;
 import org.mapstruct.ap.internal.util.FormattingMessager;
+import org.mapstruct.ap.internal.util.JavaCollectionConstants;
 import org.mapstruct.ap.internal.util.JavaStreamConstants;
 import org.mapstruct.ap.internal.util.Message;
 import org.mapstruct.ap.internal.util.NativeTypes;
@@ -52,6 +53,7 @@ import org.mapstruct.ap.internal.util.RoundContext;
 import org.mapstruct.ap.internal.util.Strings;
 import org.mapstruct.ap.internal.util.TypeUtils;
 import org.mapstruct.ap.internal.util.accessor.Accessor;
+import org.mapstruct.ap.internal.util.accessor.NullabilityResolver;
 import org.mapstruct.ap.internal.version.VersionInformation;
 import org.mapstruct.ap.spi.AstModifyingAnnotationProcessor;
 import org.mapstruct.ap.spi.BuilderInfo;
@@ -102,10 +104,11 @@ public class TypeFactory {
     private final Map<String, String> notToBeImportedTypes;
 
     private final boolean loggingVerbose;
+    private final NullabilityResolver nullabilityResolver;
 
     public TypeFactory(ElementUtils elementUtils, TypeUtils typeUtils, FormattingMessager messager,
                        RoundContext roundContext, Map<String, String> notToBeImportedTypes, boolean loggingVerbose,
-                       VersionInformation versionInformation) {
+                       VersionInformation versionInformation, NullabilityResolver nullabilityResolver) {
         this.elementUtils = elementUtils;
         this.typeUtils = typeUtils;
         this.messager = messager;
@@ -149,8 +152,17 @@ public class TypeFactory {
             ConcurrentNavigableMap.class.getName(),
             withDefaultConstructor( getType( ConcurrentSkipListMap.class ) )
         );
+        implementationTypes.put(
+            JavaCollectionConstants.SEQUENCED_SET_FQN,
+            withFactoryMethod( getType( LinkedHashSet.class ), LINKED_HASH_SET_FACTORY_METHOD_NAME )
+        );
+        implementationTypes.put(
+            JavaCollectionConstants.SEQUENCED_MAP_FQN,
+            withFactoryMethod( getType( LinkedHashMap.class ), LINKED_HASH_MAP_FACTORY_METHOD_NAME )
+        );
 
         this.loggingVerbose = loggingVerbose;
+        this.nullabilityResolver = nullabilityResolver;
     }
 
     public Type getTypeForLiteral(Class<?> type) {
@@ -285,7 +297,7 @@ public class TypeFactory {
                 packageName = elementUtils.getPackageOf( componentTypeElement ).getQualifiedName().toString();
                 qualifiedName = componentTypeElement.getQualifiedName().toString() + arraySuffix;
             }
-            else if (componentTypeMirror.getKind().isPrimitive()) {
+            else if ( componentTypeMirror.getKind().isPrimitive() ) {
                 // When the component type is primitive and is annotated with ElementType.TYPE_USE then
                 // the typeMirror#toString returns (@CustomAnnotation :: byte) for the javac compiler
                 name = NativeTypes.getName( componentTypeMirror.getKind() ) + builder.toString();
@@ -330,7 +342,7 @@ public class TypeFactory {
         }
 
         return new Type(
-            typeUtils, elementUtils, this,
+            typeUtils, elementUtils, this, nullabilityResolver,
             roundContext.getAnnotationProcessorContext().getAccessorNaming(),
             mirror,
             typeElement,
@@ -456,7 +468,8 @@ public class TypeFactory {
             // we know that this parameter should be used as varargs
             boolean isVarArgs = !varIt.hasNext() && method.isVarArgs();
 
-            result.add( Parameter.forElementAndType( parameter, type, isVarArgs ) );
+            result.add( Parameter.forElementAndType( parameter, type, isVarArgs,
+                    nullabilityResolver.getParameterNullability( parameter ) ) );
         }
 
         return result;
@@ -488,10 +501,14 @@ public class TypeFactory {
     }
 
     public List<Type> getThrownTypes(Accessor accessor) {
-        if (accessor.getAccessorType().isFieldAssignment()) {
+        if ( accessor.getAccessorType().isFieldAssignment() ) {
             return new ArrayList<>();
         }
-        return extractTypes( ( (ExecutableElement) accessor.getElement() ).getThrownTypes() );
+        Element element = accessor.getElement();
+        if ( element instanceof ExecutableElement ) {
+            return extractTypes( ( (ExecutableElement) element ).getThrownTypes() );
+        }
+        return new ArrayList<>();
     }
 
     private List<Type> extractTypes(List<? extends TypeMirror> typeMirrors) {
@@ -505,20 +522,20 @@ public class TypeFactory {
     }
 
     private List<Type> getTypeParameters(TypeMirror mirror, boolean isImplementationType) {
+        while ( mirror.getKind() == TypeKind.ARRAY ) {
+            mirror = getComponentType( mirror );
+        }
         if ( mirror.getKind() != TypeKind.DECLARED ) {
             return java.util.Collections.emptyList();
         }
 
         DeclaredType declaredType = (DeclaredType) mirror;
-        List<Type> typeParameters = new ArrayList<>( declaredType.getTypeArguments().size() );
+        List<? extends TypeMirror> typeArguments = declaredType.getTypeArguments();
+        List<Type> typeParameters = new ArrayList<>( typeArguments.size() );
 
-        for ( TypeMirror typeParameter : declaredType.getTypeArguments() ) {
-            if ( isImplementationType ) {
-                typeParameters.add( getType( typeParameter ).getTypeBound() );
-            }
-            else {
-                typeParameters.add( getType( typeParameter ) );
-            }
+        for ( TypeMirror typeParameter : typeArguments ) {
+            Type type = getType( typeParameter );
+            typeParameters.add( isImplementationType ? type.getTypeBound() : type );
         }
 
         return typeParameters;
@@ -554,6 +571,7 @@ public class TypeFactory {
                 typeUtils,
                 elementUtils,
                 this,
+                nullabilityResolver,
                 roundContext.getAnnotationProcessorContext().getAccessorNaming(),
                 typeUtils.getDeclaredType(
                     implementationType.getTypeElement(),

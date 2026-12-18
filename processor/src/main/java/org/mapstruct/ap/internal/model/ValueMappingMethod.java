@@ -26,6 +26,8 @@ import org.mapstruct.ap.internal.model.source.ValueMappingOptions;
 import org.mapstruct.ap.internal.util.Message;
 import org.mapstruct.ap.internal.util.Strings;
 import org.mapstruct.ap.internal.util.TypeUtils;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
+import org.mapstruct.ap.internal.version.VersionInformation;
 import org.mapstruct.ap.spi.EnumTransformationStrategy;
 
 import static org.mapstruct.ap.internal.gem.MappingConstantsGem.ANY_REMAINING;
@@ -42,10 +44,11 @@ import static org.mapstruct.ap.internal.util.Collections.first;
  */
 public class ValueMappingMethod extends MappingMethod {
 
-    private final List<Annotation> annotations;
     private final List<MappingEntry> valueMappings;
     private final MappingEntry defaultTarget;
     private final MappingEntry nullTarget;
+    private final VersionInformation versionInformation;
+    private final boolean defaultTargetRequired;
 
     private final Type unexpectedValueMappingException;
 
@@ -94,10 +97,24 @@ public class ValueMappingMethod extends MappingMethod {
             Type sourceType = first( method.getSourceParameters() ).getType();
             Type targetType = method.getResultType();
 
+            Parameter sourceParameter = first( Parameter.getSourceParameters( method.getParameters() ) );
+            Nullability sourceParameterNullability = sourceParameter.getNullability();
+            if ( sourceParameterNullability.isNonNullable() && valueMappings.nullTarget != null ) {
+                ctx.getMessager().printMessage( method.getExecutable(), valueMappings.nullTarget.getMirror(),
+                        valueMappings.nullTarget.getSourceAnnotationValue(),
+                        Message.VALUEMAPPING_JSPECIFY_NULL_SOURCE_UNREACHABLE );
+            }
+
             if ( targetType.isEnumType() && valueMappings.nullTarget == null ) {
                 // If null target is not set it means that the user has not explicitly defined a mapping for null
                 valueMappings.nullValueTarget = ctx.getEnumMappingStrategy()
                     .getDefaultNullEnumConstant( targetType.getTypeElement() );
+            }
+
+            if ( method.getReturnTypeNullability().isNonNullable() && valueMappings.nullValueTarget == null &&
+                    sourceParameterNullability.isNullable() ) {
+                ctx.getMessager().printMessage( method.getExecutable(),
+                        Message.VALUEMAPPING_JSPECIFY_DEFAULT_RETURN_NULLABILITY );
             }
 
             // enum-to-enum
@@ -128,19 +145,30 @@ public class ValueMappingMethod extends MappingMethod {
                     new AdditionalAnnotationsBuilder(
                         ctx.getElementUtils(),
                         ctx.getTypeFactory(),
-                        ctx.getMessager() );
+                        ctx.getMessager()
+                    );
 
                 annotations.addAll( additionalAnnotationsBuilder.getProcessedAnnotations( method.getExecutable() ) );
             }
+            boolean defaultTargetRequired = isDefaultTargetRequired( sourceParameter, mappingEntries );
+            if ( defaultTargetRequired && method.getReturnTypeNullability().isNonNullable()
+                    && NULL.equals( valueMappings.defaultTargetValue ) ) {
+                ctx.getMessager().printMessage( method.getExecutable(), valueMappings.defaultTarget.getMirror(),
+                        valueMappings.defaultTarget.getTargetAnnotationValue(),
+                        Message.VALUEMAPPING_JSPECIFY_SOURCE_MAPPED_TO_NULL, valueMappings.defaultTarget.getSource() );
+            }
             // finally return a mapping
-            return new ValueMappingMethod( method,
+            return new ValueMappingMethod(
+                method,
                 annotations,
                 mappingEntries,
                 valueMappings.nullValueTarget,
                 valueMappings.defaultTargetValue,
                 determineUnexpectedValueMappingException(),
                 beforeMappingMethods,
-                afterMappingMethods
+                afterMappingMethods,
+                ctx.getVersionInformation(),
+                defaultTargetRequired
             );
         }
 
@@ -154,8 +182,10 @@ public class ValueMappingMethod extends MappingMethod {
 
                 String nameTransformationStrategy = enumMapping.getNameTransformationStrategy();
                 if ( enumTransformationStrategies.containsKey( nameTransformationStrategy ) ) {
-                    enumTransformationInvoker = new EnumTransformationStrategyInvoker( enumTransformationStrategies.get(
-                        nameTransformationStrategy ), enumMapping.getNameTransformationConfiguration() );
+                    enumTransformationInvoker = new EnumTransformationStrategyInvoker(
+                        enumTransformationStrategies.get(
+                            nameTransformationStrategy ), enumMapping.getNameTransformationConfiguration()
+                    );
                 }
             }
 
@@ -180,18 +210,19 @@ public class ValueMappingMethod extends MappingMethod {
             }
         }
 
-        private List<MappingEntry> enumToEnumMapping(Method method, Type sourceType, Type targetType ) {
+        private List<MappingEntry> enumToEnumMapping(Method method, Type sourceType, Type targetType) {
 
             List<MappingEntry> mappings = new ArrayList<>();
             List<String> unmappedSourceConstants = new ArrayList<>( sourceType.getEnumConstants() );
-            boolean sourceErrorOccurred = !reportErrorIfMappedSourceEnumConstantsDontExist( method, sourceType );
-            boolean targetErrorOccurred = !reportErrorIfMappedTargetEnumConstantsDontExist( method, targetType );
+            boolean sourceErrorOccurred = reportErrorIfMappedSourceEnumConstantsDontExist( method, sourceType );
+            boolean targetErrorOccurred = reportErrorIfMappedTargetEnumConstantsDontExist( method, targetType );
             if ( sourceErrorOccurred || targetErrorOccurred ) {
                 return mappings;
             }
 
             // Start to fill the mappings with the defined value mappings
             for ( ValueMappingOptions valueMapping : valueMappings.regularValueMappings ) {
+                reportErrorIfNullUsedAsTarget( method, valueMapping );
                 mappings.add( new MappingEntry( valueMapping.getSource(), valueMapping.getTarget() ) );
                 unmappedSourceConstants.remove( valueMapping.getSource() );
             }
@@ -252,7 +283,8 @@ public class ValueMappingMethod extends MappingMethod {
                     }
                     // all sources should now be matched, there's no default to fall back to, so if sources remain,
                     // we have an issue.
-                    ctx.getMessager().printMessage( method.getExecutable(),
+                    ctx.getMessager().printMessage(
+                        method.getExecutable(),
                         Message.VALUEMAPPING_UNMAPPED_SOURCES,
                         sourceErrorMessage,
                         targetErrorMessage,
@@ -264,18 +296,19 @@ public class ValueMappingMethod extends MappingMethod {
             return mappings;
         }
 
-         private List<MappingEntry> enumToStringMapping(Method method, Type sourceType ) {
+        private List<MappingEntry> enumToStringMapping(Method method, Type sourceType) {
 
             List<MappingEntry> mappings = new ArrayList<>();
             List<String> unmappedSourceConstants = new ArrayList<>( sourceType.getEnumConstants() );
-            boolean sourceErrorOccurred = !reportErrorIfMappedSourceEnumConstantsDontExist( method, sourceType );
-            boolean anyRemainingUsedError = !reportErrorIfSourceEnumConstantsContainsAnyRemaining( method );
+            boolean sourceErrorOccurred = reportErrorIfMappedSourceEnumConstantsDontExist( method, sourceType );
+            boolean anyRemainingUsedError = reportErrorIfSourceEnumConstantsContainsAnyRemaining( method );
             if ( sourceErrorOccurred || anyRemainingUsedError ) {
                 return mappings;
             }
 
-            // Start to fill the mappings with the defined valuemappings
+            // Start to fill the mappings with the defined valueMappings
             for ( ValueMappingOptions valueMapping : valueMappings.regularValueMappings ) {
+                reportErrorIfNullUsedAsTarget( method, valueMapping );
                 mappings.add( new MappingEntry( valueMapping.getSource(), valueMapping.getTarget() ) );
                 unmappedSourceConstants.remove( valueMapping.getSource() );
             }
@@ -294,19 +327,20 @@ public class ValueMappingMethod extends MappingMethod {
             return mappings;
         }
 
-        private List<MappingEntry> stringToEnumMapping(Method method, Type targetType ) {
+        private List<MappingEntry> stringToEnumMapping(Method method, Type targetType) {
 
             List<MappingEntry> mappings = new ArrayList<>();
             List<String> unmappedSourceConstants = new ArrayList<>( targetType.getEnumConstants() );
-            boolean sourceErrorOccurred = !reportErrorIfMappedTargetEnumConstantsDontExist( method, targetType );
+            boolean sourceErrorOccurred = reportErrorIfMappedTargetEnumConstantsDontExist( method, targetType );
             reportWarningIfAnyRemainingOrAnyUnMappedMissing( method );
             if ( sourceErrorOccurred ) {
                 return mappings;
             }
             Set<String> mappedSources = new LinkedHashSet<>();
 
-            // Start to fill the mappings with the defined valuemappings
+            // Start to fill the mappings with the defined value mappings
             for ( ValueMappingOptions valueMapping : valueMappings.regularValueMappings ) {
+                reportErrorIfNullUsedAsTarget( method, valueMapping );
                 mappedSources.add( valueMapping.getSource() );
                 mappings.add( new MappingEntry( valueMapping.getSource(), valueMapping.getTarget() ) );
                 unmappedSourceConstants.remove( valueMapping.getSource() );
@@ -372,7 +406,7 @@ public class ValueMappingMethod extends MappingMethod {
                     foundIncorrectMapping = true;
                 }
             }
-            return !foundIncorrectMapping;
+            return foundIncorrectMapping;
         }
 
         private boolean reportErrorIfSourceEnumConstantsContainsAnyRemaining(Method method) {
@@ -388,7 +422,15 @@ public class ValueMappingMethod extends MappingMethod {
                 );
                 foundIncorrectMapping = true;
             }
-            return !foundIncorrectMapping;
+            return foundIncorrectMapping;
+        }
+
+        private void reportErrorIfNullUsedAsTarget(Method method, ValueMappingOptions valueMapping) {
+            if ( method.getReturnTypeNullability().isNonNullable() && NULL.equals( valueMapping.getTarget() ) ) {
+                ctx.getMessager().printMessage( method.getExecutable(),
+                        valueMapping.getMirror(), valueMapping.getTargetAnnotationValue(),
+                        Message.VALUEMAPPING_JSPECIFY_SOURCE_MAPPED_TO_NULL, valueMapping.getSource() );
+            }
         }
 
         private void reportWarningIfAnyRemainingOrAnyUnMappedMissing(Method method) {
@@ -439,7 +481,8 @@ public class ValueMappingMethod extends MappingMethod {
 
             if ( valueMappings.nullTarget != null && NULL.equals( valueMappings.nullTarget.getTarget() )
                 && !targetEnumConstants.contains( valueMappings.nullTarget.getTarget() ) ) {
-                ctx.getMessager().printMessage( method.getExecutable(),
+                ctx.getMessager().printMessage(
+                    method.getExecutable(),
                     valueMappings.nullTarget.getMirror(),
                     valueMappings.nullTarget.getTargetAnnotationValue(),
                     Message.VALUEMAPPING_NON_EXISTING_CONSTANT,
@@ -462,7 +505,7 @@ public class ValueMappingMethod extends MappingMethod {
                 );
             }
 
-            return !foundIncorrectMapping;
+            return foundIncorrectMapping;
         }
 
         private Type determineUnexpectedValueMappingException() {
@@ -473,6 +516,19 @@ public class ValueMappingMethod extends MappingMethod {
 
             return ctx.getTypeFactory()
                 .getType( ctx.getEnumMappingStrategy().getUnexpectedValueMappingExceptionType() );
+        }
+
+        private boolean isDefaultTargetRequired(Parameter sourceParameter, List<MappingEntry> valuesMappings) {
+            if ( !ctx.getVersionInformation().isSourceVersionAtLeast14() ) {
+                return true;
+            }
+
+            Type sourceType = sourceParameter.getType();
+            if ( !sourceType.isEnumType() ) {
+                return true;
+            }
+
+            return sourceType.getEnumConstants().size() != valuesMappings.size();
         }
     }
 
@@ -554,14 +610,21 @@ public class ValueMappingMethod extends MappingMethod {
                                String defaultTarget,
                                Type unexpectedValueMappingException,
                                List<LifecycleCallbackMethodReference> beforeMappingMethods,
-                               List<LifecycleCallbackMethodReference> afterMappingMethods) {
-        super( method, beforeMappingMethods, afterMappingMethods );
+                               List<LifecycleCallbackMethodReference> afterMappingMethods,
+                               VersionInformation versionInformation,
+                               boolean defaultTargetRequired) {
+        super( method, beforeMappingMethods, afterMappingMethods, annotations );
         this.valueMappings = enumMappings;
         this.nullTarget = new MappingEntry( null, nullTarget );
-        this.defaultTarget = new MappingEntry( null, defaultTarget != null ? defaultTarget : THROW_EXCEPTION);
+        this.defaultTarget = new MappingEntry( null, defaultTarget != null ? defaultTarget : THROW_EXCEPTION );
         this.unexpectedValueMappingException = unexpectedValueMappingException;
         this.overridden = method.overridesMethod();
-        this.annotations = annotations;
+        this.versionInformation = versionInformation;
+        this.defaultTargetRequired = defaultTargetRequired;
+    }
+
+    public boolean isDefaultTargetRequired() {
+        return defaultTargetRequired;
     }
 
     @Override
@@ -569,13 +632,11 @@ public class ValueMappingMethod extends MappingMethod {
         Set<Type> importTypes = super.getImportTypes();
 
         if ( unexpectedValueMappingException != null && !unexpectedValueMappingException.isJavaLangType() ) {
-            if ( defaultTarget.isTargetAsException() || nullTarget.isTargetAsException() ||
+            if ( ( isDefaultTargetRequired() && defaultTarget.isTargetAsException() ) ||
+                nullTarget.isTargetAsException() ||
                 hasMappingWithTargetAsException() ) {
                 importTypes.addAll( unexpectedValueMappingException.getImportTypes() );
             }
-        }
-        for ( Annotation annotation : annotations ) {
-            importTypes.addAll( annotation.getImportTypes() );
         }
         return importTypes;
     }
@@ -598,6 +659,10 @@ public class ValueMappingMethod extends MappingMethod {
         return nullTarget;
     }
 
+    public VersionInformation getVersionInformation() {
+        return versionInformation;
+    }
+
     public Type getUnexpectedValueMappingException() {
         return unexpectedValueMappingException;
     }
@@ -608,10 +673,6 @@ public class ValueMappingMethod extends MappingMethod {
 
     public boolean isOverridden() {
         return overridden;
-    }
-
-    public List<Annotation> getAnnotations() {
-        return annotations;
     }
 
     public static class MappingEntry {

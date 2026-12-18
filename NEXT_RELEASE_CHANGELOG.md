@@ -2,18 +2,18 @@
 
 ### Enhancements
 
-* Use Java `LinkedHashSet` and `LinkedHashMap` new factory method with known capacity when on Java 19 or later (#3113)
-
 ### Bugs
 
-* Inverse Inheritance Strategy not working for ignored mappings only with target (#3652)
-* Inconsistent ambiguous mapping method error when using `SubclassMapping`: generic vs raw types (#3668)
-* Fix regression when using `InheritInverseConfiguration` with nested target properties and reversing `target = "."` (#3670)
-* Deep mapping with multiple mappings broken in 1.6.0 (#3667)
-* Two different constants are ignored in 1.6.0 (#3673)
-* Inconsistent ambiguous mapping method error: generic vs raw types in 1.6.0 (#3668)
+* `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
 
 ### Documentation
 
 ### Build
 
+### Behaviour Change
+
+#### `NullValuePropertyMappingStrategy` is applied to collections and maps with `NullValueCheckStrategy#ALWAYS` (#3390)
+
+In update methods with `NullValueCheckStrategy#ALWAYS`, a `null` source collection or map used to leave the existing target collection or map untouched.
+Now the `NullValuePropertyMappingStrategy` is applied, like for any other property: with the default `SET_TO_NULL` the target is set to `null`, with `SET_TO_DEFAULT` it is set to an empty collection or map, and with `CLEAR` it is cleared.
+Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing target collection or map.

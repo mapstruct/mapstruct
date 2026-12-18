@@ -12,10 +12,13 @@ import java.util.Set;
 import org.mapstruct.ap.internal.model.common.Parameter;
 import org.mapstruct.ap.internal.model.common.Type;
 import org.mapstruct.ap.internal.model.common.TypeFactory;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
 
 import static org.mapstruct.ap.internal.util.Collections.asSet;
 
 /**
+ * A built-in method for converting from {@link Calendar} to {@code XMLGregorianCalendar}.
+ *
  * @author Sjaak Derksen
  */
 public class CalendarToXmlGregorianCalendar extends AbstractToXmlGregorianCalendar {
@@ -25,7 +28,8 @@ public class CalendarToXmlGregorianCalendar extends AbstractToXmlGregorianCalend
 
     public CalendarToXmlGregorianCalendar(TypeFactory typeFactory) {
         super( typeFactory );
-        this.parameter = new Parameter( "cal ", typeFactory.getType( Calendar.class ) );
+        this.parameter = new Parameter( "cal ", typeFactory.getType( Calendar.class ),
+                Nullability.hardcodedNullability( Nullability.NullabilityState.NON_NULL ) );
         this.importTypes = asSet(
             parameter.getType(),
             typeFactory.getType( GregorianCalendar.class )

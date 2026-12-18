@@ -12,10 +12,13 @@ import java.util.Set;
 import org.mapstruct.ap.internal.model.common.Parameter;
 import org.mapstruct.ap.internal.model.common.Type;
 import org.mapstruct.ap.internal.model.common.TypeFactory;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
 
 import static org.mapstruct.ap.internal.util.Collections.asSet;
 
 /**
+ * A built-in method for converting from {@link ZonedDateTime} to {@code XMLGregorianCalendar}.
+ *
  * @author Christian Bandowski
  */
 public class ZonedDateTimeToXmlGregorianCalendar extends AbstractToXmlGregorianCalendar {
@@ -25,7 +28,8 @@ public class ZonedDateTimeToXmlGregorianCalendar extends AbstractToXmlGregorianC
 
     public ZonedDateTimeToXmlGregorianCalendar(TypeFactory typeFactory) {
         super( typeFactory );
-        this.parameter = new Parameter( "zdt ", typeFactory.getType( ZonedDateTime.class ) );
+        this.parameter = new Parameter( "zdt ", typeFactory.getType( ZonedDateTime.class ),
+                Nullability.hardcodedNullability( Nullability.NullabilityState.NON_NULL ) );
 
         this.importTypes = asSet(
             parameter.getType(),

@@ -21,21 +21,16 @@ import org.mapstruct.ap.internal.model.source.Method;
  */
 public abstract class NormalTypeMappingMethod extends MappingMethod {
     private final MethodReference factoryMethod;
-    private final boolean overridden;
     private final boolean mapNullToDefault;
-
-    private final List<Annotation> annotations;
 
     NormalTypeMappingMethod(Method method, List<Annotation> annotations,
         Collection<String> existingVariableNames, MethodReference factoryMethod,
         boolean mapNullToDefault,
         List<LifecycleCallbackMethodReference> beforeMappingReferences,
         List<LifecycleCallbackMethodReference> afterMappingReferences) {
-        super( method, existingVariableNames, beforeMappingReferences, afterMappingReferences );
+        super( method, existingVariableNames, beforeMappingReferences, afterMappingReferences, annotations );
         this.factoryMethod = factoryMethod;
-        this.overridden = method.overridesMethod();
         this.mapNullToDefault = mapNullToDefault;
-        this.annotations = annotations;
     }
 
     @Override
@@ -49,9 +44,6 @@ public abstract class NormalTypeMappingMethod extends MappingMethod {
         else if ( factoryMethod != null ) {
             types.addAll( factoryMethod.getImportTypes() );
         }
-        for ( Annotation annotation : annotations ) {
-            types.addAll( annotation.getImportTypes() );
-        }
         return types;
     }
 
@@ -59,16 +51,8 @@ public abstract class NormalTypeMappingMethod extends MappingMethod {
         return mapNullToDefault;
     }
 
-    public boolean isOverridden() {
-        return overridden;
-    }
-
     public MethodReference getFactoryMethod() {
         return this.factoryMethod;
-    }
-
-    public List<Annotation> getAnnotations() {
-        return annotations;
     }
 
     @Override
