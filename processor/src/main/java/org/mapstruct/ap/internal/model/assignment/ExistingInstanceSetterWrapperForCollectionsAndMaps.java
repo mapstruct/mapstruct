@@ -9,7 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem;
 import org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem;
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.Type;
@@ -33,13 +32,11 @@ public class ExistingInstanceSetterWrapperForCollectionsAndMaps
     extends SetterWrapperForCollectionsAndMapsWithNullCheck {
 
     private final NullValuePropertyMappingStrategyGem nvpms;
-    private final NullValueCheckStrategyGem nvcs;
     private final Type targetType;
 
     public ExistingInstanceSetterWrapperForCollectionsAndMaps(Assignment decoratedAssignment,
         List<Type> thrownTypesToExclude,
         Type targetType,
-        NullValueCheckStrategyGem nvcs,
         NullValuePropertyMappingStrategyGem nvpms,
         TypeFactory typeFactory,
         boolean fieldAssignment) {
@@ -51,7 +48,6 @@ public class ExistingInstanceSetterWrapperForCollectionsAndMaps
             typeFactory,
             fieldAssignment
         );
-        this.nvcs = nvcs;
         this.nvpms = nvpms;
         this.targetType = targetType;
     }
