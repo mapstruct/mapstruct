@@ -2,6 +2,8 @@
 
 ### Enhancements
 
+* Avoid redundant null check for a source parameter already covered by the method's null guard (#3133)
+
 ### Bugs
 
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)

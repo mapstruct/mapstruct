@@ -2383,6 +2383,10 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return false;
         }
 
+        if ( isPresenceCheckedByGuardClause( parameter ) ) {
+            return false;
+        }
+
         List<PropertyMapping> mappings = propertyMappingsByParameter( parameter );
         if ( mappings.size() == 1 && doesNotNeedPresenceCheckForSourceParameter( mappings.get( 0 ) ) ) {
             return false;
@@ -2405,6 +2409,20 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         }
 
         return mapping.getAssignment().isSourceReferenceParameter();
+    }
+
+    /**
+     * When only one source parameter has a presence check and null is not mapped to default, the method starts with
+     * a guard clause that returns early when that parameter is not present. Checking it again is redundant.
+     * <p>
+     * Parameters that are reassigned (e.g. {@code Optional} unwrapped to its value) keep their check, as the
+     * reassignment is written inside it.
+     */
+    private boolean isPresenceCheckedByGuardClause(Parameter parameter) {
+        return !isMapNullToDefault()
+            && presenceChecksByParameter.size() == 1
+            && presenceChecksByParameter.containsKey( parameter.getName() )
+            && !sourceParametersReassignments.containsKey( parameter.getName() );
     }
 
     @Override
