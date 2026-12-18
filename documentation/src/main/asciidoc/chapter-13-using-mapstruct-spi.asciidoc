@@ -318,17 +318,12 @@ public class CheeseTypeMapperImpl implements CheeseTypeMapper {
             return null;
         }
 
-        CheeseType cheeseType;
-
-        switch ( cheese ) {
-            case UNRECOGNIZED: cheeseType = null;
-            break;
-            case CUSTOM_BRIE: cheeseType = CheeseType.BRIE;
-            break;
-            case CUSTOM_ROQUEFORT: cheeseType = CheeseType.ROQUEFORT;
-            break;
-            default: throw new IllegalArgumentException( "Unexpected enum constant: " + cheese );
-        }
+        CheeseType cheeseType = switch ( cheese ) {
+            case UNSPECIFIED -> null;
+            case CUSTOM_BRIE -> CheeseType.BRIE;
+            case CUSTOM_ROQUEFORT -> CheeseType.ROQUEFORT;
+            case UNRECOGNIZED -> null;
+        };
 
         return cheeseType;
     }
@@ -339,15 +334,10 @@ public class CheeseTypeMapperImpl implements CheeseTypeMapper {
             return CustomCheeseType.UNSPECIFIED;
         }
 
-        CustomCheeseType customCheeseType;
-
-        switch ( cheese ) {
-            case BRIE: customCheeseType = CustomCheeseType.CUSTOM_BRIE;
-            break;
-            case ROQUEFORT: customCheeseType = CustomCheeseType.CUSTOM_ROQUEFORT;
-            break;
-            default: throw new IllegalArgumentException( "Unexpected enum constant: " + cheese );
-        }
+        CustomCheeseType customCheeseType = switch ( cheese ) {
+            case BRIE -> CustomCheeseType.CUSTOM_BRIE;
+            case ROQUEFORT -> CustomCheeseType.CUSTOM_ROQUEFORT;
+        };
 
         return customCheeseType;
     }

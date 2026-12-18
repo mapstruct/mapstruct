@@ -259,6 +259,8 @@ public @interface MapperConfig {
      *
      * @return the exception class to throw when missing implementations are found.
      *         Defaults to {@link IllegalArgumentException}.
+     *
+     * @since 1.7
      */
     Class<? extends Exception> subclassExhaustiveException() default IllegalArgumentException.class;
 
@@ -365,6 +367,8 @@ public @interface MapperConfig {
      *
      * @return The {@link ClassAccessibility} ({@code public} or package-private) for the generated Mapper
      *         implementation
+     *
+     * @since 1.7
      */
     ClassAccessibility accessibility() default DEFAULT;
 }

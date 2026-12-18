@@ -101,6 +101,9 @@ public class UserDtoUpdateMapperSmartImpl implements UserDtoUpdateMapperSmart {
                 mappingTarget.getWheels().clear();
                 mappingTarget.getWheels().addAll( list );
             }
+            else {
+                mappingTarget.setWheels( null );
+            }
         }
         else {
             List<WheelDto> list = wheelListToWheelDtoList( car.getWheels() );

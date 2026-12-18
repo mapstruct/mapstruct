@@ -119,7 +119,7 @@
             <dependency>
                 <groupId>org.freemarker</groupId>
                 <artifactId>freemarker</artifactId>
-                <version>2.3.34</version>
+                <version>2.3.35</version>
             </dependency>
             <dependency>
                 <groupId>org.assertj</groupId>
@@ -129,7 +129,7 @@
             <dependency>
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
-                <version>32.0.0-jre</version>
+                <version>33.7.2-jre</version>
             </dependency>
             <dependency>
                 <groupId>org.mapstruct.tools.gem</groupId>
@@ -328,7 +328,7 @@
             <dependency>
                 <groupId>org.codehaus.plexus</groupId>
                 <artifactId>plexus-utils</artifactId>
-                <version>3.0.24</version>
+                <version>3.6.1</version>
             </dependency>
             <dependency>
                 <groupId>commons-io</groupId>
