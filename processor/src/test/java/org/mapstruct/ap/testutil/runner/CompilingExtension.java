@@ -38,6 +38,7 @@ import org.jetbrains.kotlin.cli.common.arguments.K2JVMCompilerArguments;
 import org.jetbrains.kotlin.cli.common.messages.MessageCollectorImpl;
 import org.jetbrains.kotlin.cli.jvm.K2JVMCompiler;
 import org.jetbrains.kotlin.config.Services;
+import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 import org.mapstruct.ap.testutil.WithClasses;
@@ -66,7 +67,7 @@ import static org.junit.platform.commons.support.AnnotationSupport.findRepeatabl
  * @author Andreas Gudian
  * @author Filip Hrisafov
  */
-abstract class CompilingExtension implements BeforeEachCallback {
+abstract class CompilingExtension implements BeforeEachCallback, AfterEachCallback {
 
     static final ExtensionContext.Namespace NAMESPACE = ExtensionContext.Namespace.create( new Object() );
 
@@ -87,6 +88,16 @@ abstract class CompilingExtension implements BeforeEachCallback {
     private String additionalCompilerClasspath;
     private final Compiler compiler;
 
+    /**
+     * A per test method child class loader that is used a context class loader while the test method runs. The
+     * compiled classes of the test method are added to this loader only, never to the shared one. This guarantees
+     * that {@link org.mapstruct.factory.Mappers#getMapper(Class)} resolves the implementation of a mapper against
+     * the classes that were compiled for the test method that is currently running, even if other test methods
+     * compile a different implementation for the very same mapper type.
+     */
+    private ModifiableURLClassLoader methodClassLoader;
+    private ClassLoader originalContextClassLoader;
+
     protected CompilingExtension(Compiler compiler) {
         this.compiler = compiler;
     }
@@ -104,7 +115,7 @@ abstract class CompilingExtension implements BeforeEachCallback {
 
         createOutputDirs();
 
-        ( (ModifiableURLClassLoader) Thread.currentThread().getContextClassLoader() ).withPath( classOutputDir );
+        methodClassLoader.withPath( classOutputDir );
     }
 
     protected String getPathSuffix() {
@@ -172,8 +183,29 @@ abstract class CompilingExtension implements BeforeEachCallback {
 
     @Override
     public void beforeEach(ExtensionContext context) throws Exception {
-        CompilationOutcomeDescriptor actualResult = compile( context );
-        assertResult( actualResult, context );
+        originalContextClassLoader = Thread.currentThread().getContextClassLoader();
+        methodClassLoader = new ModifiableURLClassLoader( originalContextClassLoader );
+        Thread.currentThread().setContextClassLoader( methodClassLoader );
+        try {
+            CompilationOutcomeDescriptor actualResult = compile( context );
+            assertResult( actualResult, context );
+        }
+        catch ( RuntimeException | Error e ) {
+            restoreContextClassLoader();
+            throw e;
+        }
+    }
+
+    @Override
+    public void afterEach(ExtensionContext context) {
+        restoreContextClassLoader();
+    }
+
+    private void restoreContextClassLoader() {
+        if ( originalContextClassLoader != null ) {
+            Thread.currentThread().setContextClassLoader( originalContextClassLoader );
+            originalContextClassLoader = null;
+        }
     }
 
     private void assertResult(CompilationOutcomeDescriptor actualResult, ExtensionContext context) throws Exception {
@@ -552,11 +584,18 @@ abstract class CompilingExtension implements BeforeEachCallback {
             .getOrComputeIfAbsent( compilationRequest, request -> new CompilationCache(), CompilationCache.class );
 
         if ( !needsRecompilation( compilationRequest, compilationCache ) ) {
+            // The classes that were compiled for an equal request already exist. Expose them to this test
+            // method's class loader, so that the implementation of a mapper can be resolved against them.
+            String producingClassOutputDir = compilationCache.getLastClassOutputDir();
+            if ( producingClassOutputDir != null ) {
+                methodClassLoader.withPath( producingClassOutputDir );
+            }
             return compilationCache.getLastResult();
         }
 
         setupDirectories( testMethod, testClass );
         compilationCache.setLastSourceOutputDir( sourceOutputDir );
+        compilationCache.setLastClassOutputDir( classOutputDir );
 
         boolean needsAdditionalCompilerClasspath = prepareServices( compilationRequest );
         CompilationOutcomeDescriptor resultHolder;
