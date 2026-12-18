@@ -23,10 +23,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @IssueKey("4037")
 @WithClasses(Issue4037Mapper.class)
-public class Issue4037Test {
+class Issue4037Test {
 
     @ProcessorTest
-    public void presenceCheckOnIntegerPropertyDoesNotConsumeUnrelatedStringParameter() {
+    void presenceCheckOnIntegerPropertyDoesNotConsumeUnrelatedStringParameter() {
         Issue4037Mapper.RequestBean requestBean = new Issue4037Mapper.RequestBean();
         Issue4037Mapper.DeviceInfo deviceInfo = new Issue4037Mapper.DeviceInfo();
         deviceInfo.setBrowserId( 123 );
@@ -45,7 +45,7 @@ public class Issue4037Test {
     }
 
     @ProcessorTest
-    public void presenceCheckOnStringPropertyStillApplies() {
+    void presenceCheckOnStringPropertyStillApplies() {
         // The @Condition is still applied to property sources of matching type. A blank deviceName
         // should be dropped while non-blank ones (and unrelated numeric properties) pass through.
         Issue4037Mapper.RequestBean requestBean = new Issue4037Mapper.RequestBean();
@@ -61,5 +61,25 @@ public class Issue4037Test {
         assertThat( profile.getBrowserId() ).isEqualTo( 7 );
         assertThat( profile.getOsId() ).isNull();
         assertThat( profile.getDeviceName() ).isNull();
+    }
+
+    @ProcessorTest
+    @WithClasses(Issue4037SiblingConditionMapper.class)
+    void conditionUsingPropertyValueAndSiblingParameterStillApplies() {
+        Issue4037SiblingConditionMapper.Source source = new Issue4037SiblingConditionMapper.Source( "name", 42 );
+
+        Issue4037SiblingConditionMapper.Target target = Issue4037SiblingConditionMapper.INSTANCE.map(
+            source,
+            new Issue4037SiblingConditionMapper.Config( false, true )
+        );
+        assertThat( target.getName() ).isNull();
+        assertThat( target.getNumber() ).isEqualTo( 42 );
+
+        target = Issue4037SiblingConditionMapper.INSTANCE.map(
+            source,
+            new Issue4037SiblingConditionMapper.Config( true, false )
+        );
+        assertThat( target.getName() ).isEqualTo( "name" );
+        assertThat( target.getNumber() ).isNull();
     }
 }

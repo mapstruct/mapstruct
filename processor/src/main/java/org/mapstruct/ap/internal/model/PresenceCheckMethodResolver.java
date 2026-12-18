@@ -50,19 +50,13 @@ public final class PresenceCheckMethodResolver {
             ctx
         );
 
-        // For a property-level @Condition, the candidate parameter bindings include every source
-        // parameter of the mapping method alongside the property's source value (SourceRHS). When
-        // the SourceRHS type does not match any parameter of the @Condition method but an unrelated
-        // sibling source parameter happens to match by type, the type selector used to silently
-        // bind that sibling and the generated check ran on the wrong value. A sibling source
-        // parameter is only a valid binding when it is the root of the property's source path
-        // (e.g. @Mapping(source = "rootParam.nested.value") may bind a method parameter to
-        // rootParam itself), otherwise reject the match and let the default null check take over.
-        // See #4037.
+        // For a property-level @Condition, a sibling source parameter of matching type can be bound instead of the
+        // property value. A condition that only looks at unrelated source parameters is not a presence check for
+        // this property, unless it was explicitly selected through a qualifier. See #4037.
         SourceRHS sourceRHS = selectionParameters == null ? null : selectionParameters.getSourceRHS();
-        if ( sourceRHS != null && !sourceRHS.isSourceReferenceParameter() ) {
+        if ( sourceRHS != null && !sourceRHS.isSourceReferenceParameter() && !isQualified( selectionParameters ) ) {
             String rootSourceParameterName = sourceRHS.getSourceParameterName();
-            matchingMethods.removeIf( selected -> bindsUnrelatedSourceParameter(
+            matchingMethods.removeIf( selected -> bindsOnlyUnrelatedSourceParameters(
                 selected.getParameterBindings(),
                 rootSourceParameterName
             ) );
@@ -201,21 +195,32 @@ public final class PresenceCheckMethodResolver {
         }
     }
 
-    private static boolean bindsUnrelatedSourceParameter(List<ParameterBinding> bindings,
-                                                          String rootSourceParameterName) {
+    private static boolean isQualified(SelectionParameters selectionParameters) {
+        return !selectionParameters.getConditionQualifiers().isEmpty()
+            || !selectionParameters.getConditionQualifyingNames().isEmpty();
+    }
+
+    /**
+     * @return {@code true} if the bindings use at least one source parameter, but neither the property value nor
+     * the root source parameter of the property
+     */
+    private static boolean bindsOnlyUnrelatedSourceParameters(List<ParameterBinding> bindings,
+                                                              String rootSourceParameterName) {
+        boolean bindsUnrelatedSourceParameter = false;
         for ( ParameterBinding binding : bindings ) {
-            if ( !binding.isSourceParameter() ) {
+            if ( binding.isForSourceRhs() ) {
+                return false;
+            }
+            if ( !binding.isSourceParameter() || binding.isMappingTarget() || binding.isTargetType()
+                || binding.isMappingContext() || binding.isSourcePropertyName() || binding.isTargetPropertyName() ) {
                 continue;
             }
-            if ( binding.isMappingTarget() || binding.isTargetType() || binding.isMappingContext()
-                || binding.isSourcePropertyName() || binding.isTargetPropertyName() ) {
-                continue;
+            if ( Objects.equals( binding.getVariableName(), rootSourceParameterName ) ) {
+                return false;
             }
-            if ( !Objects.equals( binding.getVariableName(), rootSourceParameterName ) ) {
-                return true;
-            }
+            bindsUnrelatedSourceParameter = true;
         }
-        return false;
+        return bindsUnrelatedSourceParameter;
     }
 
     private static List<SourceMethod> getAllAvailableMethods(Method method, List<SourceMethod> sourceModelMethods,
