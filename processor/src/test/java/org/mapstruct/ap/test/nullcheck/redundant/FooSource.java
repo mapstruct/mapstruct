@@ -7,6 +7,7 @@ package org.mapstruct.ap.test.nullcheck.redundant;
 
 public class FooSource {
     private String bar;
+    private String qux;
 
     public String getBar() {
         return bar;
@@ -14,5 +15,13 @@ public class FooSource {
 
     public void setBar(String bar) {
         this.bar = bar;
+    }
+
+    public String getQux() {
+        return qux;
+    }
+
+    public void setQux(String qux) {
+        this.qux = qux;
     }
 }

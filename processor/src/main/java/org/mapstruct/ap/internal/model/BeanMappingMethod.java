@@ -152,7 +152,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             method( forgedMethod );
             mappingReferences = forgedMethod.getMappingReferences();
             Parameter sourceParameter = first( Parameter.getSourceParameters( forgedMethod.getParameters() ) );
-            for ( MappingReference mappingReference: mappingReferences.getMappingReferences() ) {
+            for ( MappingReference mappingReference : mappingReferences.getMappingReferences() ) {
                 SourceReference sourceReference = mappingReference.getSourceReference();
                 if ( sourceReference != null ) {
                     mappingReference.setSourceReference( new SourceReference.BuilderFromSourceReference()
@@ -2383,6 +2383,10 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return false;
         }
 
+        if ( isPresenceCheckedByGuardClause( parameter ) ) {
+            return false;
+        }
+
         List<PropertyMapping> mappings = propertyMappingsByParameter( parameter );
         if ( mappings.size() == 1 && doesNotNeedPresenceCheckForSourceParameter( mappings.get( 0 ) ) ) {
             return false;
@@ -2404,15 +2408,21 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return false;
         }
 
-        return mapping.getAssignment().isSourceReferenceParameter()
-            || isCheckedByGuardClause( mapping );
+        return mapping.getAssignment().isSourceReferenceParameter();
     }
 
-    private boolean isCheckedByGuardClause(PropertyMapping mapping) {
-        boolean isUpdateMethod = getReturnTypeToConstruct() == null && isMapNullToDefault();
-        return !isUpdateMethod
+    /**
+     * When only one source parameter has a presence check and null is not mapped to default, the method starts with
+     * a guard clause that returns early when that parameter is not present. Checking it again is redundant.
+     * <p>
+     * Parameters that are reassigned (e.g. {@code Optional} unwrapped to its value) keep their check, as the
+     * reassignment is written inside it.
+     */
+    private boolean isPresenceCheckedByGuardClause(Parameter parameter) {
+        return !isMapNullToDefault()
             && presenceChecksByParameter.size() == 1
-            && presenceChecksByParameter.containsKey( mapping.getSourceBeanName() );
+            && presenceChecksByParameter.containsKey( parameter.getName() )
+            && !sourceParametersReassignments.containsKey( parameter.getName() );
     }
 
     @Override
