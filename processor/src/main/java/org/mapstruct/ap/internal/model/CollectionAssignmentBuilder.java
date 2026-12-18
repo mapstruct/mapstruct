@@ -175,7 +175,6 @@ public class CollectionAssignmentBuilder {
                     result,
                     method.getThrownTypes(),
                     targetType,
-                    nvcs,
                     nvpms,
                     ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment()
