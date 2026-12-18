@@ -89,11 +89,12 @@ abstract class CompilingExtension implements BeforeEachCallback, AfterEachCallba
     private final Compiler compiler;
 
     /**
-     * A per test method child class loader that is used a context class loader while the test method runs. The
-     * compiled classes of the test method are added to this loader only, never to the shared one. This guarantees
-     * that {@link org.mapstruct.factory.Mappers#getMapper(Class)} resolves the implementation of a mapper against
-     * the classes that were compiled for the test method that is currently running, even if other test methods
-     * compile a different implementation for the very same mapper type.
+     * The class loader that is used as the context class loader while the test method runs. It is created lazily,
+     * only when the test method's sources are actually compiled: the compiled classes of the test method are then
+     * added to this loader only, never to the shared one. On a compilation cache hit the loader that produced the
+     * cached classes is reused instead. This guarantees that {@link org.mapstruct.factory.Mappers#getMapper(Class)}
+     * resolves the implementation of a mapper against the classes that were compiled for the test method that is
+     * currently running, even if other test methods compile a different implementation for the very same mapper type.
      */
     private ModifiableURLClassLoader methodClassLoader;
     private ClassLoader originalContextClassLoader;
@@ -184,8 +185,6 @@ abstract class CompilingExtension implements BeforeEachCallback, AfterEachCallba
     @Override
     public void beforeEach(ExtensionContext context) throws Exception {
         originalContextClassLoader = Thread.currentThread().getContextClassLoader();
-        methodClassLoader = new ModifiableURLClassLoader( originalContextClassLoader );
-        Thread.currentThread().setContextClassLoader( methodClassLoader );
         try {
             CompilationOutcomeDescriptor actualResult = compile( context );
             assertResult( actualResult, context );
@@ -585,17 +584,33 @@ abstract class CompilingExtension implements BeforeEachCallback, AfterEachCallba
 
         if ( !needsRecompilation( compilationRequest, compilationCache ) ) {
             // The classes that were compiled for an equal request already exist. Expose them to this test
-            // method's class loader, so that the implementation of a mapper can be resolved against them.
-            String producingClassOutputDir = compilationCache.getLastClassOutputDir();
-            if ( producingClassOutputDir != null ) {
-                methodClassLoader.withPath( producingClassOutputDir );
+            // method, so that the implementation of a mapper can be resolved against them.
+            ModifiableURLClassLoader producingClassLoader = compilationCache.getLastClassLoader();
+            if ( producingClassLoader == null ) {
+                // Defensive fallback: no loader was recorded for the cached classes, so expose the
+                // cached class output directory through a loader of this test method.
+                producingClassLoader = new ModifiableURLClassLoader( originalContextClassLoader );
+                String producingClassOutputDir = compilationCache.getLastClassOutputDir();
+                if ( producingClassOutputDir != null ) {
+                    producingClassLoader.withPath( producingClassOutputDir );
+                }
             }
+            // Reuse the loader that defined the cached classes: defining the same class files again in
+            // the loader of this test method would waste metaspace and create duplicate Class objects.
+            methodClassLoader = producingClassLoader;
+            Thread.currentThread().setContextClassLoader( methodClassLoader );
             return compilationCache.getLastResult();
         }
+
+        // Only create the loader of this test method now, when a compilation actually happens: on a
+        // compilation cache hit the loader that produced the cached classes is reused instead.
+        methodClassLoader = new ModifiableURLClassLoader( originalContextClassLoader );
+        Thread.currentThread().setContextClassLoader( methodClassLoader );
 
         setupDirectories( testMethod, testClass );
         compilationCache.setLastSourceOutputDir( sourceOutputDir );
         compilationCache.setLastClassOutputDir( classOutputDir );
+        compilationCache.setLastClassLoader( methodClassLoader );
 
         boolean needsAdditionalCompilerClasspath = prepareServices( compilationRequest );
         CompilationOutcomeDescriptor resultHolder;
