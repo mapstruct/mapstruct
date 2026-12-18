@@ -16,6 +16,7 @@ import org.mapstruct.ap.testutil.compilation.model.CompilationOutcomeDescriptor;
 class CompilationCache {
     private String lastSourceOutputDir;
     private String lastClassOutputDir;
+    private ModifiableURLClassLoader lastClassLoader;
     private CompilationRequest lastRequest;
     private CompilationOutcomeDescriptor lastResult;
 
@@ -33,6 +34,14 @@ class CompilationCache {
 
     public void setLastClassOutputDir(String lastClassOutputDir) {
         this.lastClassOutputDir = lastClassOutputDir;
+    }
+
+    public ModifiableURLClassLoader getLastClassLoader() {
+        return lastClassLoader;
+    }
+
+    public void setLastClassLoader(ModifiableURLClassLoader lastClassLoader) {
+        this.lastClassLoader = lastClassLoader;
     }
 
     public CompilationRequest getLastRequest() {
