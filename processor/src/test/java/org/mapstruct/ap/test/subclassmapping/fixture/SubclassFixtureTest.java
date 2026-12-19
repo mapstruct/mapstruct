@@ -6,7 +6,6 @@
 package org.mapstruct.ap.test.subclassmapping.fixture;
 
 import org.junit.jupiter.api.extension.RegisterExtension;
-
 import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
 import org.mapstruct.ap.testutil.runner.GeneratedSource;
@@ -53,5 +52,13 @@ public class SubclassFixtureTest {
     } )
     void subclassImplementationParentFixture() {
         generatedSource.addComparisonToFixtureFor( SubclassImplementedMapper.class );
+    }
+
+    @ProcessorTest
+    @WithClasses( {
+        SubclassImplementedWithReturnDefaultValueMapper.class
+    } )
+    void subclassImplementationWithReturnDefaultValueFixture() {
+        generatedSource.addComparisonToFixtureFor( SubclassImplementedWithReturnDefaultValueMapper.class );
     }
 }

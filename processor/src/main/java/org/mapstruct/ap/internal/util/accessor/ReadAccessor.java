@@ -10,14 +10,16 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 
 /**
+ * An {@link Accessor} that can be used for reading a property from a bean.
+ *
  * @author Filip Hrisafov
  */
 public interface ReadAccessor extends Accessor {
 
     String getReadValueSource();
 
-    static ReadAccessor fromField(VariableElement variableElement) {
-        return new ReadDelegateAccessor( new FieldElementAccessor( variableElement ) ) {
+    static ReadAccessor fromField(VariableElement variableElement, TypeMirror accessedType, Nullability nullability) {
+        return new ReadDelegateAccessor( new ElementAccessor( variableElement, accessedType, nullability ) ) {
             @Override
             public String getReadValueSource() {
                 return getSimpleName();
@@ -25,8 +27,22 @@ public interface ReadAccessor extends Accessor {
         };
     }
 
-    static ReadAccessor fromGetter(ExecutableElement element, TypeMirror accessedType) {
-        return new ReadDelegateAccessor( new ExecutableElementAccessor( element, accessedType, AccessorType.GETTER ) ) {
+    static ReadAccessor fromRecordComponent(VariableElement element, TypeMirror accessedType,
+                                            NullabilityResolver nullabilityResolver) {
+        return new ReadDelegateAccessor( new ElementAccessor( element, accessedType, AccessorType.GETTER,
+               nullabilityResolver.getParameterNullability( element )
+               ) ) {
+            @Override
+            public String getReadValueSource() {
+                return getSimpleName() + "()";
+            }
+        };
+    }
+
+    static ReadAccessor fromGetter(ExecutableElement element, TypeMirror accessedType,
+                                   NullabilityResolver nullabilityResolver) {
+        return new ReadDelegateAccessor( new ElementAccessor( element, accessedType, AccessorType.GETTER,
+                nullabilityResolver.getMethodReturnTypeNullability( element )) ) {
             @Override
             public String getReadValueSource() {
                 return getSimpleName() + "()";

@@ -141,6 +141,30 @@ In the case that the `Fruit` is an abstract class or an interface, you would get
 To allow mappings for abstract classes or interfaces you need to set the `subclassExhaustiveStrategy` to `RUNTIME_EXCEPTION`, you can do this at the `@MapperConfig`, `@Mapper` or `@BeanMapping` annotations. If you then pass a `GrapeDto` an `IllegalArgumentException` will be thrown because it is unknown how to map a `GrapeDto`.
 Adding the missing (`@SubclassMapping`) for it will fix that.
 
+The exception that is thrown can be changed with `subclassExhaustiveException`, which can also be set at the `@MapperConfig`, `@Mapper` or `@BeanMapping` annotations.
+The exception class needs a constructor that takes the exception message as a single `String` argument.
+
+.Throwing a custom exception for unknown subclasses
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+@Mapper(
+    subclassExhaustiveStrategy = SubclassExhaustiveStrategy.RUNTIME_EXCEPTION,
+    subclassExhaustiveException = UnsupportedFruitException.class
+)
+public interface FruitMapper {
+
+    @SubclassMapping( source = AppleDto.class, target = Apple.class )
+    @SubclassMapping( source = BananaDto.class, target = Banana.class )
+    Fruit map( FruitDto source );
+
+}
+----
+====
+
+With this mapper, passing a `GrapeDto` results in an `UnsupportedFruitException`.
+
 <<selection-based-on-qualifiers>> can be used to further control which methods may be chosen to map a specific subclass. For that, you will need to use one of `SubclassMapping#qualifiedByName` or `SubclassMapping#qualifiedBy`.
 
 [TIP]
@@ -204,7 +228,8 @@ The mechanism is also present on iterable mapping and map mapping. `@IterableMap
 [[mapping-result-for-null-arguments]]
 === Controlling mapping result for 'null' arguments
 
-MapStruct offers control over the object to create when the source argument of the mapping method equals `null`. By default `null` will be returned.
+MapStruct offers control over the object to create when the source argument of the mapping method equals `null`.
+By default `null` will be returned, or `Optional.empty()` if the return type is `Optional`.
 
 However, by specifying `nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT` on `@BeanMapping`, `@IterableMapping`, `@MapMapping`, or globally on `@Mapper` or `@MapperConfig`, the mapping result can be altered to return empty *default* values. This means for:
 
@@ -243,7 +268,7 @@ How the value of the `NullValueMappingStrategy` is applied is the same as in <<m
 
 MapStruct offers control over the property to set in an `@MappingTarget` annotated target bean when the source property equals `null` or the presence check method results in 'absent'.
 
-By default the target property will be set to null.
+By default the target property will be set to `null`, or `Optional.empty()` if the target property is `Optional`.
 
 However:
 
@@ -252,6 +277,9 @@ For `List` MapStruct generates an `ArrayList`, for `Map` a `LinkedHashMap`, for 
 For all other objects an new instance is created. Please note that a default constructor is required. If not available, use the `@Mapping#defaultValue`.
 
 2. By specifying `nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE` on `@Mapping`, `@BeanMapping`, `@Mapper` or `@MapperConfig`, the mapping result will be equal to the original value of the `@MappingTarget` annotated target.
+
+3. By specifying `nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.CLEAR` on `@Mapping`, `@BeanMapping`, `@Mapper` or `@MapperConfig`, the target collection or map will be cleared when the source property is `null`.
+This strategy only applies to `Collection` and `Map` target properties.
 
 The strategy works in a hierarchical fashion. Setting `nullValuePropertyMappingStrategy` on mapping method level will override `@Mapper#nullValuePropertyMappingStrategy`, and `@Mapper#nullValuePropertyMappingStrategy` will override `@MapperConfig#nullValuePropertyMappingStrategy`.
 
@@ -264,6 +292,18 @@ null check, regardless of the value of the `NullValuePropertyMappingStrategy`, t
 [TIP]
 ====
 `NullValuePropertyMappingStrategy` also applies when the presence checker returns `not present`.
+====
+
+[NOTE]
+====
+When working with `java.util.Optional` types, `NullValuePropertyMappingStrategy` applies to empty Optionals in the same way it applies to null values.
+An empty `Optional` (i.e., `Optional.isEmpty()` returns `true`) is treated similarly to a `null` value for the purposes of this strategy. For example:
+
+* With `IGNORE` strategy: an empty `Optional` source property will not update the target property
+* With `SET_TO_NULL` strategy: an empty `Optional` source will set the target to `null` (for non-`Optional` targets) or `Optional.empty()` (for Optional targets)
+* With `SET_TO_DEFAULT` strategy: an empty `Optional` source will set the target to its default value
+
+See <<optional-null-value-strategies>> for detailed examples and behavior with Optional types.
 ====
 
 [[checking-source-property-for-null-arguments]]
@@ -281,7 +321,144 @@ First calling a mapping method on the source property is not protected by a null
 
 The option `nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS` will always include a null check when source is non primitive, unless a source presence checker is defined on the source bean.
 
-The strategy works in a hierarchical fashion. `@Mapping#nullValueCheckStrategy` will override `@BeanMapping#nullValueCheckStrategy`, `@BeanMapping#nullValueCheckStrategy` will override `@Mapper#nullValueCheckStrategy` and `@Mapper#nullValueCheckStrategy` will override `@MaperConfig#nullValueCheckStrategy`.
+The strategy works in a hierarchical fashion. `@Mapping#nullValueCheckStrategy` will override `@BeanMapping#nullValueCheckStrategy`, `@BeanMapping#nullValueCheckStrategy` will override `@Mapper#nullValueCheckStrategy` and `@Mapper#nullValueCheckStrategy` will override `@MapperConfig#nullValueCheckStrategy`.
+
+[[jspecify-nullness-annotations]]
+=== JSpecify nullness annotations
+
+MapStruct recognises https://jspecify.dev/[JSpecify] nullness annotations on source and target types and uses them to refine when null checks are generated. Only the annotations from `org.jspecify.annotations` are interpreted; MapStruct does not introduce a compile-time dependency on JSpecify, so consumers opt in by adding the dependency themselves.
+
+The following annotations participate:
+
+* `@NonNull`: the annotated value is guaranteed not to be `null`.
+* `@Nullable`: the annotated value may be `null`.
+* `@NullMarked`: within this scope (package, class, or method), unannotated reference types are treated as `@NonNull`.
+* `@NullUnmarked`: reverts to unknown nullability within its scope (overrides a `@NullMarked` outer scope).
+
+==== Property-level rules
+
+For a single property mapping:
+
+* If the source is `@NonNull`, the null check is skipped, since the value is treated as guaranteed non-null.
+* If the target is `@NonNull` (and the source is not `@NonNull`), a null check is always added so the target's contract is not violated.
+* In all other cases, the existing `NullValueCheckStrategy` decides.
+
+The existing safety guards (`defaultValue` / `defaultExpression`, primitive unboxing, and the relevant `NullValuePropertyMappingStrategy` modes) continue to apply.
+
+==== Scope: `@NullMarked` and `@NullUnmarked`
+
+`@NullMarked` and `@NullUnmarked` are resolved by walking from the annotated element outward: method, then declaring class, then outer classes, then package. The closest annotation wins: a `@NullUnmarked` method inside a `@NullMarked` class reverts only that method, while a `@Nullable` annotation on an individual type always overrides the surrounding scope.
+
+==== Method-level source parameter
+
+When the source parameter of a mapping method is annotated `@NonNull` (directly or via a `@NullMarked` scope), MapStruct skips the method-level null guard, since the caller is contractually obliged to pass a non-null value.
+This rule applies uniformly to bean, iterable, map, and stream mapping methods.
+
+==== Method-level return type
+
+When the return type of a mapping method is `@NonNull` (directly or via a `@NullMarked` scope), MapStruct forces `NullValueMappingStrategy.RETURN_DEFAULT` semantics. The generated method returns a default-constructed target (bean methods), an empty collection (`Iterable` / array mappings), an empty map (`Map` mappings), or `Stream.empty()` (stream mappings) rather than `null`, so the return contract is never violated. This rule applies regardless of the explicit `NullValueMappingStrategy` setting.
+
+==== Constructor parameter constraint
+
+If a property mapping would assign a potentially `null` source value to a `@NonNull` constructor parameter, MapStruct raises a *compilation error*. Neither inserting a null check (which would leave the variable at `null` and violate the contract) nor passing the value through is safe. Provide a `defaultValue` or `defaultExpression` on the `@Mapping` to satisfy the parameter when the source is absent.
+
+==== Method calls
+
+When MapStruct calls a method, such as a mapping method of the mapper, a method of a used mapper or a built-in conversion method, it only passes `null` to it when the parameter accepts `null`.
+If the parameter is `@NonNull` and the value can be `null`, a null check is added before the call.
+
+When the result of a method is passed on to a second method or to a conversion, the result of the first method can be `null` while the second step does not accept `null`.
+In that case MapStruct generates a private helper method that only applies the second step to a non-null result:
+
+.Mapper combining a method with a conversion
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+@Mapper
+public interface CarMapper {
+
+    @Named("seats")
+    default @Nullable Integer parseSeats(@Nullable String seats) {
+        return seats == null || seats.isEmpty() ? null : Integer.valueOf( seats );
+    }
+
+    @Mapping(target = "seatCount", source = "seats", qualifiedByName = "seats") // long seatCount
+    void updateCarDto(Car car, @MappingTarget CarDto carDto);
+}
+----
+====
+
+.Generated helper method
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+// GENERATED CODE
+public class CarMapperImpl implements CarMapper {
+
+    @Override
+    public void updateCarDto(Car car, CarDto carDto) {
+        if ( car == null ) {
+            return;
+        }
+
+        Long seatCount = parseSeatsTolong( car.getSeats() );
+        if ( seatCount != null ) {
+            carDto.setSeatCount( seatCount );
+        }
+    }
+
+    private Long parseSeatsTolong(String seats) {
+        Integer integer = parseSeats( seats );
+        if ( integer == null ) {
+            return null;
+        }
+        return integer.longValue();
+    }
+}
+----
+====
+
+For a primitive target the helper returns the wrapper type, so the regular null handling of the target property applies to a `null` result: in the example above an existing `seatCount` is kept.
+The helper for a method combined with a conversion is also generated for mappers that do not use JSpecify, as the result of a method without nullability information can be `null`.
+
+==== Arrays
+
+For arrays the position of the annotation matters (see the https://jspecify.dev/docs/user-guide/[JSpecify user guide]):
+
+* `@Nullable String[]`: the elements can be `null`, the array itself is `@NonNull` (in a `@NullMarked` scope)
+* `String @Nullable []`: the array itself can be `null`, the elements are `@NonNull` (in a `@NullMarked` scope)
+* `@Nullable String @Nullable []`: both the array and the elements can be `null`
+
+MapStruct uses the nullability of the array for the null check of the array itself and the nullability of the elements for the null checks of the elements.
+
+[NOTE]
+====
+The nullability of type arguments, e.g. `List<@Nullable String>`, is not taken into account yet.
+The elements of iterables, streams and maps are treated as nullable, see <<mapping-collections>>.
+====
+
+==== Value mappings
+
+For value mapping methods (see <<mapping-enum-types>>):
+
+* If the source parameter is `@NonNull`, no null check is generated for the source. A `@ValueMapping(source = MappingConstants.NULL, ...)` can never be applied in that case, so it is ignored and a warning is reported.
+* If the return type is `@NonNull`, a compilation error is reported when the method could return `null`: either when a `null` source would be mapped to `null` (define a `@ValueMapping(source = MappingConstants.NULL, target = ...)` or a custom `EnumMappingStrategy`), or when a source is explicitly mapped to `MappingConstants.NULL`.
+
+==== Generated code
+
+When JSpecify is available on the compile classpath, MapStruct adds JSpecify nullness annotations to the generated code:
+
+* `@NonNull` on parameters and return types whose nullability is known to be non-null — either because the source code declares it (an explicit `@NonNull` annotation or a `@NullMarked` scope) or because MapStruct guarantees it for the generated method (for example the parameters of built-in conversion methods, or the return type of a method that returns a non-null default value when `NullValueMappingStrategy.RETURN_DEFAULT` applies)
+* `@Nullable` on parameters and return types whose nullability is known to be nullable, when the generated code lies within a `@NullMarked` scope
+* `@NullMarked` or `@NullUnmarked` on the generated class or method, where the corresponding scope annotation is used in the source code
+
+This applies to every generated method, including generated helper methods, built-in conversion methods and methods that return a default value. Because it only depends on JSpecify being on the compile classpath, it also applies to mappers that do not use JSpecify themselves (for example when JSpecify arrives transitively via Guava or Spring 7). If JSpecify is not on the compile classpath, no JSpecify annotations are added to the generated code. See `Disabling JSpecify support` below for how to suppress this and all other JSpecify-driven behavior.
+
+==== Disabling JSpecify support
+
+All JSpecify-driven behavior can be turned off by setting the processor option `-Amapstruct.disableJSpecify=true`. With the option enabled, MapStruct ignores every JSpecify annotation (`@NonNull`, `@Nullable`, `@NullMarked`, `@NullUnmarked`), the compilation error for nullable sources mapped to `@NonNull` constructor parameters is not raised and no JSpecify annotations are added to the generated code. Null-check generation then only depends on the `NullValueCheckStrategy` and on the nullability that MapStruct knows itself (e.g. for primitive types and built-in conversion methods). Use this flag when you need to freeze MapStruct's null-handling behavior while JSpecify annotations exist elsewhere on the classpath.
 
 [[source-presence-check]]
 === Source presence checking
@@ -303,10 +480,12 @@ null check, regardless the value of the `NullValueCheckStrategy` to avoid additi
 
 Conditional Mapping is a type of <<source-presence-check>>.
 The difference is that it allows users to write custom condition methods that will be invoked to check if a property needs to be mapped or not.
+Conditional mapping can also be used to check if a source parameter should be mapped or not.
 
-A custom condition method is a method that is annotated with `org.mapstruct.Condition` and returns `boolean`.
+A custom condition method for properties is a method that is annotated with `org.mapstruct.Condition` and returns `boolean`.
+A custom condition method for source parameters is annotated with `org.mapstruct.SourceParameterCondition`, `org.mapstruct.Condition(appliesTo = org.mapstruct.ConditionStrategy#SOURCE_PARAMETERS)` or meta-annotated with `Condition(appliesTo = ConditionStrategy#SOURCE_PARAMETERS)`
 
-e.g. if you only want to map a String property when it is not `null`, and it is not empty then you can do something like:
+e.g. if you only want to map a String property when it is not `null` and not empty then you can do something like:
 
 .Mapper using custom condition check method
 ====
@@ -406,9 +585,9 @@ public class CarMapperImpl implements CarMapper {
 ----
 ====
 
-Additionally `@TargetPropertyName` of type `java.lang.String` can be used in custom condition check method:
+Additionally `@TargetPropertyName` or `@SourcePropertyName` of type `java.lang.String` can be used in custom condition check method:
 
-.Mapper using custom condition check method with `@TargetPropertyName`
+.Mapper using custom condition check method with `@TargetPropertyName` and `@SourcePropertyName`
 ====
 [source, java, linenums]
 [subs="verbatim,attributes"]
@@ -416,11 +595,19 @@ Additionally `@TargetPropertyName` of type `java.lang.String` can be used in cus
 @Mapper
 public interface CarMapper {
 
+    @Mapping(target = "owner", source = "ownerName")
     CarDto carToCarDto(Car car, @MappingTarget CarDto carDto);
 
     @Condition
-    default boolean isNotEmpty(String value, @TargetPropertyName String name) {
-        if ( name.equals( "owner" ) {
+    default boolean isNotEmpty(
+        String value,
+        @TargetPropertyName String targetPropertyName,
+        @SourcePropertyName String sourcePropertyName
+    ) {
+
+        if ( targetPropertyName.equals( "owner" )
+             && sourcePropertyName.equals( "ownerName" ) ) {
+
            return value != null
                     && !value.isEmpty()
                     && !value.equals( value.toLowerCase() );
@@ -431,7 +618,7 @@ public interface CarMapper {
 ----
 ====
 
-The generated mapper with `@TargetPropertyName` will look like:
+The generated mapper with `@TargetPropertyName` and `@SourcePropertyName` will look like:
 
 .Custom condition check in generated implementation
 ====
@@ -447,7 +634,7 @@ public class CarMapperImpl implements CarMapper {
             return carDto;
         }
 
-        if ( isNotEmpty( car.getOwner(), "owner" ) ) {
+        if ( isNotEmpty( car.getOwner(), "owner", "ownerName" ) ) {
             carDto.setOwner( car.getOwner() );
         } else {
             carDto.setOwner( null );
@@ -470,11 +657,60 @@ If there is a custom `@Condition` method applicable for the property it will hav
 ====
 Methods annotated with `@Condition` in addition to the value of the source property can also have the source parameter as an input.
 
-`@TargetPropertyName` parameter can only be used in `@Condition` methods.
+`@TargetPropertyName` and `@SourcePropertyName` parameters can only be used in `@Condition` methods.
 ====
 
 <<selection-based-on-qualifiers>> is also valid for `@Condition` methods.
 In order to use a more specific condition method you will need to use one of `Mapping#conditionQualifiedByName` or `Mapping#conditionQualifiedBy`.
+
+If we want to only map cars that have an id provided then we can do something like:
+
+
+.Mapper using custom condition source parameter check method
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+@Mapper
+public interface CarMapper {
+
+    CarDto carToCarDto(Car car);
+
+    @SourceParameterCondition
+    default boolean hasCar(Car car) {
+        return car != null && car.getId() != null;
+    }
+}
+----
+====
+
+The generated mapper will look like:
+
+.Custom condition source parameter check generated implementation
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+// GENERATED CODE
+public class CarMapperImpl implements CarMapper {
+
+    @Override
+    public CarDto carToCarDto(Car car) {
+        if ( !hasCar( car ) ) {
+            return null;
+        }
+
+        CarDto carDto = new CarDto();
+
+        carDto.setOwner( car.getOwner() );
+
+        // Mapping of other properties
+
+        return carDto;
+    }
+}
+----
+====
 
 [[exceptions]]
 === Exceptions

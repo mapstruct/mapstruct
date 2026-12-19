@@ -5,6 +5,8 @@
  */
 package org.mapstruct.ap.internal.model.common;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -14,9 +16,11 @@ import javax.lang.model.element.VariableElement;
 
 import org.mapstruct.ap.internal.gem.ContextGem;
 import org.mapstruct.ap.internal.gem.MappingTargetGem;
-import org.mapstruct.ap.internal.gem.TargetTypeGem;
+import org.mapstruct.ap.internal.gem.SourcePropertyNameGem;
 import org.mapstruct.ap.internal.gem.TargetPropertyNameGem;
-import org.mapstruct.ap.internal.util.Collections;
+import org.mapstruct.ap.internal.gem.TargetTypeGem;
+import org.mapstruct.ap.internal.model.Mapper;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
 
 /**
  * A parameter of a mapping method.
@@ -32,11 +36,13 @@ public class Parameter extends ModelElement {
     private final boolean mappingTarget;
     private final boolean targetType;
     private final boolean mappingContext;
+    private final boolean sourcePropertyName;
     private final boolean targetPropertyName;
-
+    private final Nullability nullability;
     private final boolean varArgs;
+    private final List<Type> typeAnnotation = new ArrayList<>();
 
-    private Parameter(Element element, Type type, boolean varArgs) {
+    private Parameter(Element element, Type type, Nullability nullability, boolean varArgs) {
         this.element = element;
         this.name = element.getSimpleName().toString();
         this.originalName = name;
@@ -44,26 +50,50 @@ public class Parameter extends ModelElement {
         this.mappingTarget = MappingTargetGem.instanceOn( element ) != null;
         this.targetType = TargetTypeGem.instanceOn( element ) != null;
         this.mappingContext = ContextGem.instanceOn( element ) != null;
+        this.sourcePropertyName = SourcePropertyNameGem.instanceOn( element ) != null;
         this.targetPropertyName = TargetPropertyNameGem.instanceOn( element ) != null;
+        this.nullability = nullability;
         this.varArgs = varArgs;
     }
 
-    private Parameter(String name, Type type, boolean mappingTarget, boolean targetType, boolean mappingContext,
-                      boolean targetPropertyName,
+    private Parameter(String name, String originalName, Type type, boolean mappingTarget, boolean targetType,
+                      boolean mappingContext,
+                      boolean sourcePropertyName, boolean targetPropertyName,
+                      Nullability nullability,
                       boolean varArgs) {
         this.element = null;
         this.name = name;
-        this.originalName = name;
+        this.originalName = originalName;
         this.type = type;
         this.mappingTarget = mappingTarget;
         this.targetType = targetType;
         this.mappingContext = mappingContext;
+        this.sourcePropertyName = sourcePropertyName;
         this.targetPropertyName = targetPropertyName;
+        this.nullability = nullability;
         this.varArgs = varArgs;
     }
 
-    public Parameter(String name, Type type) {
-        this( name, type, false, false, false, false, false );
+    protected Parameter(Parameter parameter) {
+        this.element = parameter.element;
+        this.name = parameter.name;
+        this.originalName = parameter.originalName;
+        this.type = parameter.type;
+        this.mappingTarget = parameter.mappingTarget;
+        this.targetType = parameter.targetType;
+        this.mappingContext = parameter.mappingContext;
+        this.sourcePropertyName = parameter.sourcePropertyName;
+        this.targetPropertyName = parameter.targetPropertyName;
+        this.nullability = parameter.nullability;
+        this.varArgs = parameter.varArgs;
+    }
+
+    public Parameter(String name, Type type, Nullability nullability) {
+        this( name, name, type, nullability );
+    }
+
+    public Parameter(String name, String originalName, Type type, Nullability nullability) {
+        this( name, originalName, type, false, false, false, false, false, nullability, false );
     }
 
     public Element getElement() {
@@ -99,13 +129,21 @@ public class Parameter extends ModelElement {
         return ( mappingTarget ? "@MappingTarget " : "" )
             + ( targetType ? "@TargetType " : "" )
             + ( mappingContext ? "@Context " : "" )
+            + ( sourcePropertyName ? "@SourcePropertyName " : "" )
             + ( targetPropertyName ? "@TargetPropertyName " : "" )
             +  "%s " + name;
     }
 
     @Override
     public Set<Type> getImportTypes() {
-        return Collections.asSet( type );
+        Set<Type> targetTypes = new HashSet<>( );
+        for ( Type annotationType : typeAnnotation ) {
+            if ( annotationType != null ) {
+                targetTypes.add( annotationType );
+            }
+        }
+        targetTypes.add( type );
+        return targetTypes;
     }
 
     public boolean isTargetType() {
@@ -120,8 +158,49 @@ public class Parameter extends ModelElement {
         return targetPropertyName;
     }
 
+    public boolean isSourcePropertyName() {
+        return sourcePropertyName;
+    }
+
     public boolean isVarArgs() {
         return varArgs;
+    }
+
+    public List<Type> getTypeAnnotation() {
+        return typeAnnotation;
+    }
+
+    /**
+     * Added a type annotation to the method. When calling this after a {@link Mapper} is created requires manual
+     * ensuring that the type is imported.
+     * @param typeAnnotation the annotation type to add to the method parameter. Call multiple times for component
+     *                       types. null is allowed as a value
+     */
+    public void addTypeAnnotation(Type typeAnnotation) {
+        this.typeAnnotation.add( typeAnnotation );
+    }
+
+    public boolean isSourceParameter() {
+        return !isMappingTarget() &&
+            !isTargetType() &&
+            !isMappingContext() &&
+            !isSourcePropertyName() &&
+            !isTargetPropertyName();
+    }
+
+    public Parameter withName(String name) {
+        return new Parameter(
+            name,
+            this.name,
+            type,
+            mappingTarget,
+            targetType,
+            mappingContext,
+            sourcePropertyName,
+            targetPropertyName,
+            nullability,
+            varArgs
+        );
     }
 
     @Override
@@ -149,22 +228,27 @@ public class Parameter extends ModelElement {
 
     }
 
-    public static Parameter forElementAndType(VariableElement element, Type parameterType, boolean isVarArgs) {
+    public static Parameter forElementAndType(VariableElement element, Type parameterType, boolean isVarArgs,
+                                              Nullability nullability) {
         return new Parameter(
             element,
             parameterType,
+            nullability,
             isVarArgs
         );
     }
 
-    public static Parameter forForgedMappingTarget(Type parameterType) {
+    public static Parameter forForgedMappingTarget(Type parameterType, Nullability nullability) {
         return new Parameter(
+            "mappingTarget",
             "mappingTarget",
             parameterType,
             true,
             false,
             false,
             false,
+            false,
+            nullability,
             false
         );
     }
@@ -206,15 +290,16 @@ public class Parameter extends ModelElement {
         return parameters.stream().filter( Parameter::isTargetType ).findAny().orElse( null );
     }
 
+    public static Parameter getSourcePropertyNameParameter(List<Parameter> parameters) {
+        return parameters.stream().filter( Parameter::isSourcePropertyName ).findAny().orElse( null );
+    }
+
     public static Parameter getTargetPropertyNameParameter(List<Parameter> parameters) {
       return parameters.stream().filter( Parameter::isTargetPropertyName ).findAny().orElse( null );
     }
 
-    private static boolean isSourceParameter( Parameter parameter ) {
-        return !parameter.isMappingTarget() &&
-               !parameter.isTargetType() &&
-               !parameter.isMappingContext() &&
-               !parameter.isTargetPropertyName();
+    public Nullability getNullability() {
+        return nullability;
     }
 
 }

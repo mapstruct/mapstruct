@@ -12,6 +12,7 @@ import org.mapstruct.ap.internal.model.common.Accessibility;
 import org.mapstruct.ap.internal.model.common.Parameter;
 import org.mapstruct.ap.internal.model.common.Type;
 import org.mapstruct.ap.internal.model.source.builtin.BuiltInMethod;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
 
 /**
  * This interface makes available common method properties and a matching method There are 2 known implementors:
@@ -83,7 +84,7 @@ public interface Method {
     Parameter getMappingTargetParameter();
 
     /**
-     * Returns whether the meethod is designated as bean factory for
+     * Returns whether the method is designated as bean factory for
      * mapping target {@link  org.mapstruct.ObjectFactory }
      *
      * @return true if it is a target bean factory.
@@ -91,20 +92,11 @@ public interface Method {
     boolean isObjectFactory();
 
     /**
-     * Returns whether the method is designated as a presence check method
-     * @return {@code true} if it is a presence check method
-     */
-    default boolean isPresenceCheck() {
-        return false;
-    }
-
-    /**
      * Returns the parameter designated as target type (if present) {@link org.mapstruct.TargetType }
      *
      * @return target type parameter (when present) null otherwise.
      */
     Parameter getTargetTypeParameter();
-
 
     /**
      * Returns the {@link Accessibility} of this method.
@@ -134,6 +126,14 @@ public interface Method {
      * @return result type
      */
     Type getResultType();
+
+    /**
+     * Returns the {@link Nullability} of the result. The result is defined as the type of the parameter designated with
+     * {@link org.mapstruct.MappingTarget}, or in absence the return type.
+     *
+     * @return result {@link Nullability}
+     */
+    Nullability getResultNullability();
 
     /**
      *
@@ -187,13 +187,8 @@ public interface Method {
      */
     MappingMethodOptions getOptions();
 
-    /**
-     *
-     * @return true when @MappingTarget annotated parameter is the same type as the return type. The method has
-     * to be an update method in order for this to be true.
-     */
-    default boolean isMappingTargetAssignableToReturnType() {
-        return isUpdateMethod() && getResultType().isAssignableTo( getReturnType() );
+    default ConditionMethodOptions getConditionOptions() {
+        return ConditionMethodOptions.empty();
     }
 
     /**
@@ -214,4 +209,6 @@ public interface Method {
      * @return the formal type parameters, or an empty list if there are none
      */
     List<Type> getTypeParameters();
+
+    Nullability getReturnTypeNullability();
 }

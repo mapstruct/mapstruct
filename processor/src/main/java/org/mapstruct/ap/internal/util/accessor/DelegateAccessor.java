@@ -11,6 +11,8 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.type.TypeMirror;
 
 /**
+ * An {@link Accessor} which delegates all calls to another {@link Accessor}.
+ *
  * @author Filip Hrisafov
  */
 public abstract class DelegateAccessor implements Accessor {
@@ -44,5 +46,10 @@ public abstract class DelegateAccessor implements Accessor {
     @Override
     public AccessorType getAccessorType() {
         return delegate.getAccessorType();
+    }
+
+    @Override
+    public Nullability getNullability() {
+        return delegate.getNullability();
     }
 }

@@ -1,0 +1,307 @@
+name: Release
+run-name: Release ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version'
+        required: true
+      next:
+        description: 'Next version'
+        required: false
+
+# No permissions by default, every job declares the permissions it needs
+permissions: {}
+
+# Never run two releases at the same time
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # This job has been inspired by the moditect release (https://github.com/moditect/moditect/blob/main/.github/workflows/release.yml)
+    runs-on: ubuntu-latest
+    # The release secrets are only available in the release environment, which requires an approval
+    environment: release
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          java-version: 21
+          distribution: 'zulu'
+          # No Maven cache: the cache is shared with other workflows and must not be trusted for the release
+
+      # Validate the inputs and the release credentials before anything is pushed,
+      # so that a problem does not leave a release commit on main
+      - name: Preflight checks
+        env:
+          # Inputs are passed through the environment and validated, never interpolated into the script
+          RELEASE_VERSION: ${{ github.event.inputs.version }}
+          NEXT_VERSION: ${{ github.event.inputs.next }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_PUBLIC_KEY: ${{ secrets.GPG_PUBLIC_KEY }}
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          SONATYPE_CENTRAL_USERNAME: ${{ secrets.SONATYPE_CENTRAL_USERNAME }}
+          SONATYPE_CENTRAL_TOKEN: ${{ secrets.SONATYPE_CENTRAL_TOKEN }}
+          # The signing key must be valid for at least this many more days
+          MIN_KEY_VALIDITY_DAYS: 30
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[A-Za-z]+[0-9]*)?$ ]]
+          then
+            echo "::error::Invalid release version '$RELEASE_VERSION', expected e.g. 1.7.0, 1.7.0.Beta1 or 1.7.0.RC1"
+            exit 1
+          fi
+          if [[ -n "$NEXT_VERSION" && ! "$NEXT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[A-Za-z]+[0-9]*)?-SNAPSHOT$ ]]
+          then
+            echo "::error::Invalid next version '$NEXT_VERSION', expected e.g. 1.8.0-SNAPSHOT"
+            exit 1
+          fi
+
+          # ls-remote --exit-code: 0 = tag exists, 2 = tag does not exist, anything else = error
+          TAG_CHECK=0
+          git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_VERSION" > /dev/null || TAG_CHECK=$?
+          if [ "$TAG_CHECK" -eq 0 ]
+          then
+            echo "::error::Tag $RELEASE_VERSION already exists"
+            exit 1
+          elif [ "$TAG_CHECK" -ne 2 ]
+          then
+            echo "::error::Could not check whether tag $RELEASE_VERSION exists (git ls-remote exit code $TAG_CHECK)"
+            exit 1
+          fi
+
+          # GPG: use throwaway keyrings, so nothing is left in the default keyring
+          MIN_EXPIRY=$(( $(date +%s) + MIN_KEY_VALIDITY_DAYS * 86400 ))
+          # Prints "<fingerprint> <expiry epoch>" of the primary key in the given keyring
+          key_info() {
+            gpg --homedir "$1" --batch --with-colons "$2" | awk -F: '
+              $1 == "sec" || $1 == "pub" { expiry = $7 }
+              $1 == "fpr" && !fpr { fpr = $10 }
+              END { print fpr, expiry }'
+          }
+          check_expiry() {
+            local name="$1" expiry="$2"
+            if [ -z "$expiry" ]
+            then
+              return
+            fi
+            if [ "$expiry" -le "$(date +%s)" ]
+            then
+              echo "::error::The $name expired on $(date -u -d "@$expiry" +%F). Update the GPG secrets in the release environment from a current export of the key."
+              exit 1
+            fi
+            if [ "$expiry" -lt "$MIN_EXPIRY" ]
+            then
+              echo "::error::The $name expires on $(date -u -d "@$expiry" +%F), in less than $MIN_KEY_VALIDITY_DAYS days. Extend the key, publish it and update the GPG secrets."
+              exit 1
+            fi
+          }
+          SECRET_HOME=$(mktemp -d)
+          PUBLIC_HOME=$(mktemp -d)
+          trap 'rm -rf "$SECRET_HOME" "$PUBLIC_HOME"' EXIT
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --homedir "$SECRET_HOME" --batch --quiet --import
+          printf '%s\n' "$GPG_PUBLIC_KEY" | gpg --homedir "$PUBLIC_HOME" --batch --quiet --import
+          read -r SECRET_FPR SECRET_EXPIRY < <(key_info "$SECRET_HOME" --list-secret-keys)
+          read -r PUBLIC_FPR PUBLIC_EXPIRY < <(key_info "$PUBLIC_HOME" --list-keys)
+          if [ -z "$SECRET_FPR" ] || [ -z "$PUBLIC_FPR" ]
+          then
+            echo "::error::Could not read a key from GPG_PRIVATE_KEY or GPG_PUBLIC_KEY, check that both contain an ASCII-armored key"
+            exit 1
+          fi
+          if [ "$SECRET_FPR" != "$PUBLIC_FPR" ]
+          then
+            echo "::error::GPG_PRIVATE_KEY ($SECRET_FPR) and GPG_PUBLIC_KEY ($PUBLIC_FPR) are not the same key"
+            exit 1
+          fi
+          check_expiry "signing key in GPG_PRIVATE_KEY" "$SECRET_EXPIRY"
+          check_expiry "public key in GPG_PUBLIC_KEY" "$PUBLIC_EXPIRY"
+          if ! echo "preflight" | gpg --homedir "$SECRET_HOME" --batch --quiet --pinentry-mode loopback \
+            --passphrase-file <(printf '%s' "$GPG_PASSPHRASE") --local-user "$SECRET_FPR" --clearsign > /dev/null
+          then
+            echo "::error::Signing with GPG_PRIVATE_KEY failed, check GPG_PASSPHRASE"
+            exit 1
+          fi
+          echo "GPG key $SECRET_FPR is valid until $(date -u -d "@$SECRET_EXPIRY" +%F)"
+
+          # Central Portal: the Publisher API has no documented read-only endpoint, so query the status of a
+          # non-existing deployment. Only a rejected token (401/403) fails the check.
+          CENTRAL_AUTH=$(printf '%s:%s' "$SONATYPE_CENTRAL_USERNAME" "$SONATYPE_CENTRAL_TOKEN" | base64 -w0)
+          CENTRAL_STATUS=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $CENTRAL_AUTH" \
+            "https://central.sonatype.com/api/v1/publisher/status?id=00000000-0000-0000-0000-000000000000")
+          case "$CENTRAL_STATUS" in
+            401|403)
+              echo "::error::The Central Portal rejected the token (HTTP $CENTRAL_STATUS). Generate a new user token and update SONATYPE_CENTRAL_USERNAME and SONATYPE_CENTRAL_TOKEN."
+              exit 1
+              ;;
+            *)
+              echo "Central Portal token accepted (HTTP $CENTRAL_STATUS for a non-existing deployment)"
+              ;;
+          esac
+
+      - name: Set release version
+        id: version
+        env:
+          RELEASE_VERSION: ${{ github.event.inputs.version }}
+          NEXT_VERSION: ${{ github.event.inputs.next }}
+          GH_BOT_EMAIL: ${{ vars.GH_BOT_EMAIL }}
+        run: |
+          PLAIN_VERSION=$(echo "${RELEASE_VERSION}" | awk 'match($0, /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)/) { print substr($0, RSTART, RLENGTH); }')
+          COMPUTED_NEXT_VERSION="${PLAIN_VERSION}-SNAPSHOT"
+          if [ -z "$NEXT_VERSION" ]
+          then
+            NEXT_VERSION=$COMPUTED_NEXT_VERSION
+          fi
+          ./mvnw -ntp -B versions:set versions:commit -DnewVersion="$RELEASE_VERSION" -pl :mapstruct-parent -DgenerateBackupPoms=false
+          git config --global user.email "$GH_BOT_EMAIL"
+          git config --global user.name "GitHub Action"
+          git commit -a -m "Releasing version $RELEASE_VERSION"
+          git push
+          {
+            echo "RELEASE_COMMIT=$(git rev-parse HEAD)"
+            echo "RELEASE_VERSION=$RELEASE_VERSION"
+            echo "NEXT_VERSION=$NEXT_VERSION"
+            echo "PLAIN_VERSION=$PLAIN_VERSION"
+          } >> "$GITHUB_ENV"
+
+      - name: Stage
+        id: stage
+        run: |
+          export GPG_TTY=$(tty)
+          ./mvnw -ntp -B --file pom.xml \
+            -Dmaven.site.skip=true -Drelease=true -Ppublication,stage
+
+      - name: Release
+        id: release
+        env:
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JRELEASER_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          JRELEASER_GPG_PUBLIC_KEY: ${{ secrets.GPG_PUBLIC_KEY }}
+          JRELEASER_GPG_SECRET_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          JRELEASER_MAVENCENTRAL_SONATYPE_USERNAME: ${{ secrets.SONATYPE_CENTRAL_USERNAME }}
+          JRELEASER_MAVENCENTRAL_SONATYPE_TOKEN: ${{ secrets.SONATYPE_CENTRAL_TOKEN }}
+        run: |
+          ./mvnw -ntp -B --file pom.xml -pl :mapstruct-parent -Pjreleaser jreleaser:release
+
+      - name: JReleaser output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jreleaser-release
+          path: |
+            parent/target/jreleaser/trace.log
+            parent/target/jreleaser/output.properties
+
+      # The release commit was pushed, but staging failed: nothing has been deployed, so revert the release commit
+      # on main, so that the release can be started again
+      - name: Revert release commit
+        if: failure() && steps.version.outcome == 'success' && steps.release.outcome == 'skipped'
+        env:
+          GH_BOT_EMAIL: ${{ vars.GH_BOT_EMAIL }}
+        run: |
+          TAG_CHECK=0
+          git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_VERSION" > /dev/null || TAG_CHECK=$?
+          if [ "$TAG_CHECK" -ne 2 ]
+          then
+            echo "::error::Tag $RELEASE_VERSION exists or could not be checked (git ls-remote exit code $TAG_CHECK), not reverting. Check the release manually."
+            exit 1
+          fi
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$RELEASE_COMMIT" ]
+          then
+            echo "::error::main has moved since the release commit $RELEASE_COMMIT, not reverting. Revert it manually."
+            exit 1
+          fi
+          git reset --hard "$RELEASE_COMMIT"
+          git config --global user.email "$GH_BOT_EMAIL"
+          git config --global user.name "GitHub Action"
+          git revert --no-edit "$RELEASE_COMMIT"
+          git push origin HEAD:main
+          echo "::notice::Reverted the release commit $RELEASE_COMMIT on main, the release can be started again"
+
+      # JReleaser deploys to Maven Central before it creates the tag and the GitHub release, so a failure of the
+      # Release step can mean that the artifacts have been published already: this needs to be checked manually
+      - name: Release failure instructions
+        if: failure() && steps.release.outcome == 'failure'
+        run: |
+          echo "::error::The Release step failed after the release commit $RELEASE_COMMIT was pushed to main."
+          {
+            echo "### Release step failed"
+            echo
+            echo "1. Check the jreleaser-release artifact (trace.log) and https://central.sonatype.com/publishing/deployments to see whether anything was deployed."
+            echo "2. If nothing was deployed: revert the release commit with \`git revert $RELEASE_COMMIT\` on main, push it, fix the problem and start the release again."
+            echo "3. If the artifacts were deployed: do not revert, finish the release manually (tag, GitHub release, next version)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Reset NEXT_RELEASE_CHANGELOG.md
+        run: |
+          echo -e "### Features\n\n### Enhancements\n\n### Bugs\n\n### Documentation\n\n### Build\n\n### Behaviour Change\n" > NEXT_RELEASE_CHANGELOG.md
+
+      - name: Set next version
+        env:
+          GH_BOT_EMAIL: ${{ vars.GH_BOT_EMAIL }}
+        run: |
+          ./mvnw -ntp -B versions:set versions:commit -DnewVersion="$NEXT_VERSION" -pl :mapstruct-parent -DgenerateBackupPoms=false
+          sed -i -e "s@project.build.outputTimestamp>.*</project.build.outputTimestamp@project.build.outputTimestamp>\${git.commit.author.time}</project.build.outputTimestamp@g" parent/pom.xml
+          git config --global user.email "$GH_BOT_EMAIL"
+          git config --global user.name "GitHub Action"
+          git commit -a -m "Next version $NEXT_VERSION"
+          git push
+
+  update-website:
+    # This job has been inspired by the JReleaser update-website job (https://github.com/jreleaser/jreleaser/blob/main/.github/workflows/release.yml)
+    name: Update Website
+    needs: [release]
+    runs-on: ubuntu-latest
+    # GIT_WEBSITE_ACCESS_TOKEN is only available in the release environment
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      # Use the update script from the release tag, which has been approved, and not from main
+      - name: Checkout release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.version }}
+          path: mapstruct
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: mapstruct/mapstruct.org
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GIT_WEBSITE_ACCESS_TOKEN }}
+          path: website
+
+      - name: Download assets
+        shell: bash
+        working-directory: website
+        run: |
+          mkdir -p tmp
+          cp ../mapstruct/.github/scripts/update-website.sh tmp/update-website.sh
+          curl -sfL "https://github.com/mapstruct/mapstruct/releases/download/${VERSION}/mapstruct-${VERSION}-dist.tar.gz" --output "mapstruct-${VERSION}-dist.tar.gz" --create-dirs --output-dir tmp
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+
+      - name: Commit
+        shell: bash
+        working-directory: website
+        env:
+          VERSION: ${{ github.event.inputs.version }}
+          GH_BOT_EMAIL: ${{ vars.GH_BOT_EMAIL }}
+        run: |
+          chmod +x tmp/update-website.sh
+          tmp/update-website.sh
