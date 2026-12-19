@@ -7,7 +7,7 @@ package org.mapstruct.ap.internal.model;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.mapstruct.ap.internal.gem.ConditionStrategyGem;
@@ -55,10 +55,10 @@ public final class PresenceCheckMethodResolver {
         // this property, unless it was explicitly selected through a qualifier. See #4037.
         SourceRHS sourceRHS = selectionParameters == null ? null : selectionParameters.getSourceRHS();
         if ( sourceRHS != null && !sourceRHS.isSourceReferenceParameter() && !isQualified( selectionParameters ) ) {
-            String rootSourceParameterName = sourceRHS.getSourceParameterName();
-            matchingMethods.removeIf( selected -> bindsOnlyUnrelatedSourceParameters(
+            matchingMethods.removeIf( selected -> usesOnlyOtherSourceParameters(
                 selected.getParameterBindings(),
-                rootSourceParameterName
+                method,
+                sourceRHS.getSourceParameterName()
             ) );
         }
 
@@ -200,27 +200,15 @@ public final class PresenceCheckMethodResolver {
             || !selectionParameters.getConditionQualifyingNames().isEmpty();
     }
 
-    /**
-     * @return {@code true} if the bindings use at least one source parameter, but neither the property value nor
-     * the root source parameter of the property
-     */
-    private static boolean bindsOnlyUnrelatedSourceParameters(List<ParameterBinding> bindings,
-                                                              String rootSourceParameterName) {
-        boolean bindsUnrelatedSourceParameter = false;
-        for ( ParameterBinding binding : bindings ) {
-            if ( binding.isForSourceRhs() ) {
-                return false;
-            }
-            if ( !binding.isSourceParameter() || binding.isMappingTarget() || binding.isTargetType()
-                || binding.isMappingContext() || binding.isSourcePropertyName() || binding.isTargetPropertyName() ) {
-                continue;
-            }
-            if ( Objects.equals( binding.getVariableName(), rootSourceParameterName ) ) {
-                return false;
-            }
-            bindsUnrelatedSourceParameter = true;
+    private static boolean usesOnlyOtherSourceParameters(List<ParameterBinding> bindings, Method method,
+                                                         String propertySourceParameter) {
+        if ( bindings.stream().anyMatch( ParameterBinding::isForSourceRhs ) ) {
+            return false;
         }
-        return bindsUnrelatedSourceParameter;
+
+        Set<String> used = bindings.stream().map( ParameterBinding::getVariableName ).collect( Collectors.toSet() );
+        return !used.contains( propertySourceParameter )
+            && method.getSourceParameters().stream().map( Parameter::getName ).anyMatch( used::contains );
     }
 
     private static List<SourceMethod> getAllAvailableMethods(Method method, List<SourceMethod> sourceModelMethods,
