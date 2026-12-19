@@ -33,7 +33,7 @@ public interface ConditionalMethodWithSourceParameterMapper {
 
     @Condition
     @Named("isAmericanCitizen")
-    default boolean isAmericanCitizen(EmployeeDto employerDto) {
+    default boolean isAmericanCitizen(EmployeeDto employerDto, String value) {
         return "US".equals( employerDto.getCountry() );
     }
 
@@ -41,7 +41,7 @@ public interface ConditionalMethodWithSourceParameterMapper {
 
         @Condition
         @Named("isBritishCitizen")
-        static boolean isBritishCitizen(EmployeeDto employeeDto) {
+        static boolean isBritishCitizen(EmployeeDto employeeDto, String value) {
             return "UK".equals( employeeDto.getCountry() );
         }
     }

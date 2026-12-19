@@ -656,6 +656,8 @@ If there is a custom `@Condition` method applicable for the property it will hav
 [NOTE]
 ====
 Methods annotated with `@Condition` in addition to the value of the source property can also have the source parameter as an input.
+A `@Condition` method that only has the source parameter as input is not applied to properties.
+Use `@SourceParameterCondition` to check the source parameter before mapping it.
 
 `@TargetPropertyName` and `@SourcePropertyName` parameters can only be used in `@Condition` methods.
 ====
