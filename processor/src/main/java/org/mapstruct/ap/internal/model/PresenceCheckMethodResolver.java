@@ -7,11 +7,14 @@ package org.mapstruct.ap.internal.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.mapstruct.ap.internal.gem.ConditionStrategyGem;
 import org.mapstruct.ap.internal.model.common.Parameter;
+import org.mapstruct.ap.internal.model.common.ParameterBinding;
 import org.mapstruct.ap.internal.model.common.PresenceCheck;
+import org.mapstruct.ap.internal.model.common.SourceRHS;
 import org.mapstruct.ap.internal.model.presence.NullPresenceCheck;
 import org.mapstruct.ap.internal.model.presence.OptionalPresenceCheck;
 import org.mapstruct.ap.internal.model.source.Method;
@@ -46,6 +49,18 @@ public final class PresenceCheckMethodResolver {
             SelectionContext.forPresenceCheckMethods( method, selectionParameters, ctx.getTypeFactory() ),
             ctx
         );
+
+        // For a property-level @Condition, a sibling source parameter of matching type can be bound instead of the
+        // property value. A condition that only looks at unrelated source parameters is not a presence check for
+        // this property, unless it was explicitly selected through a qualifier. See #4037.
+        SourceRHS sourceRHS = selectionParameters == null ? null : selectionParameters.getSourceRHS();
+        if ( sourceRHS != null && !sourceRHS.isSourceReferenceParameter() && !isQualified( selectionParameters ) ) {
+            matchingMethods.removeIf( selected -> usesOnlyOtherSourceParameters(
+                selected.getParameterBindings(),
+                method,
+                sourceRHS.getSourceParameterName()
+            ) );
+        }
 
         if ( matchingMethods.isEmpty() ) {
             return null;
@@ -178,6 +193,22 @@ public final class PresenceCheckMethodResolver {
                 matchingMethod.getParameterBindings()
             );
         }
+    }
+
+    private static boolean isQualified(SelectionParameters selectionParameters) {
+        return !selectionParameters.getConditionQualifiers().isEmpty()
+            || !selectionParameters.getConditionQualifyingNames().isEmpty();
+    }
+
+    private static boolean usesOnlyOtherSourceParameters(List<ParameterBinding> bindings, Method method,
+                                                         String propertySourceParameter) {
+        if ( bindings.stream().anyMatch( ParameterBinding::isForSourceRhs ) ) {
+            return false;
+        }
+
+        Set<String> used = bindings.stream().map( ParameterBinding::getVariableName ).collect( Collectors.toSet() );
+        return !used.contains( propertySourceParameter )
+            && method.getSourceParameters().stream().map( Parameter::getName ).anyMatch( used::contains );
     }
 
     private static List<SourceMethod> getAllAvailableMethods(Method method, List<SourceMethod> sourceModelMethods,

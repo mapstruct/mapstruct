@@ -7,6 +7,7 @@
 ### Bugs
 
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
+* Stop binding a property-level `@Condition` method to an unrelated source parameter when its type matches by accident (#4037)
 
 ### Documentation
 
