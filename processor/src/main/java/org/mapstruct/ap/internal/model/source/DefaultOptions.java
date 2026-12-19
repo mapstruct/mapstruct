@@ -20,6 +20,7 @@ import org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem;
 import org.mapstruct.ap.internal.gem.NullValueMappingStrategyGem;
 import org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem;
 import org.mapstruct.ap.internal.gem.ReportingPolicyGem;
+import org.mapstruct.ap.internal.gem.StringToEnumMappingStrategyGem;
 import org.mapstruct.ap.internal.gem.SubclassExhaustiveStrategyGem;
 import org.mapstruct.ap.internal.option.Options;
 import org.mapstruct.ap.internal.util.ElementUtils;
@@ -134,6 +135,15 @@ public class DefaultOptions extends DelegatingOptions {
 
     public SubclassExhaustiveStrategyGem getSubclassExhaustiveStrategy() {
         return SubclassExhaustiveStrategyGem.valueOf( mapper.subclassExhaustiveStrategy().getDefaultValue() );
+    }
+
+    @Override
+    public StringToEnumMappingStrategyGem getStringToEnumMappingStrategy() {
+        StringToEnumMappingStrategyGem stringToEnumMappingStrategy = options.getStringToEnumMappingStrategy();
+        if ( stringToEnumMappingStrategy != null ) {
+            return stringToEnumMappingStrategy;
+        }
+        return StringToEnumMappingStrategyGem.valueOf( mapper.stringToEnumMappingStrategy().getDefaultValue() );
     }
 
     public TypeMirror getSubclassExhaustiveException() {

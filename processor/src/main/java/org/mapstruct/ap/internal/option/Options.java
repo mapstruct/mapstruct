@@ -10,6 +10,7 @@ import java.util.Map;
 
 import org.mapstruct.ap.internal.gem.NullValueMappingStrategyGem;
 import org.mapstruct.ap.internal.gem.ReportingPolicyGem;
+import org.mapstruct.ap.internal.gem.StringToEnumMappingStrategyGem;
 
 /**
  * The options passed to the code generator.
@@ -76,6 +77,13 @@ public class Options {
 
     public boolean isDisableJSpecify() {
         return parseBoolean( MappingOption.DISABLE_JSPECIFY );
+    }
+
+    public StringToEnumMappingStrategyGem getStringToEnumMappingStrategy() {
+        return parseEnum(
+            MappingOption.STRING_TO_ENUM_MAPPING_STRATEGY,
+            StringToEnumMappingStrategyGem.class
+        );
     }
 
     private boolean parseBoolean(MappingOption option) {
