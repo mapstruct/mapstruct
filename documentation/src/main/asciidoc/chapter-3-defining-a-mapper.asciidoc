@@ -1140,6 +1140,27 @@ All existing rules about mapping between different types and using other mappers
 i.e. You can map from `Map<String, Integer>` where for each property a conversion from `Integer` into the respective property will be needed.
 ====
 
+A dot in `Mapping#source` separates nested properties.
+If a key of the map contains a dot, escape the dot with a backslash.
+In Java the backslash itself has to be escaped as well:
+
+.Mapping a map key that contains a dot
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+@Mapper
+public interface CustomerMapper {
+
+    @Mapping(target = "name", source = "customer\\.name")
+    Customer toCustomer(Map<String, String> map);
+
+}
+----
+====
+
+The name is read with `map.get( "customer.name" )`.
+
 [WARNING]
 ====
 When a raw map or a map that does not have a String as a key is used, then a warning will be generated.

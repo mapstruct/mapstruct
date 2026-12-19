@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.type.DeclaredType;
@@ -53,6 +55,11 @@ import static org.mapstruct.ap.internal.util.Collections.last;
  * @author Filip Hrisafov
  */
 public class SourceReference extends AbstractReference {
+
+    /**
+     * A dot separates nested properties, unless it is escaped with a backslash, e.g. for a map key containing a dot.
+     */
+    private static final Pattern UNESCAPED_DOT = Pattern.compile( "(?<!\\\\)\\." );
 
     /**
      * Builds a {@link SourceReference} from an {@code @Mappping}.
@@ -120,7 +127,9 @@ public class SourceReference extends AbstractReference {
                 );
             }
 
-            String[] segments = splitEscapedTextIntoSegments( sourceNameTrimmed );
+            String[] segments = UNESCAPED_DOT.splitAsStream( sourceNameTrimmed )
+                .map( SourceReference::unescapeDots )
+                .toArray( String[]::new );
 
             // start with an invalid source reference
             SourceReference result = new SourceReference( null, new ArrayList<>(  ), false );
@@ -161,7 +170,6 @@ public class SourceReference extends AbstractReference {
                 }
             }
             String[] propertyNames = segments;
-
             List<PropertyEntry> entries = matchWithSourceAccessorTypes(
                 parameter.getType(),
                 propertyNames,
@@ -357,23 +365,11 @@ public class SourceReference extends AbstractReference {
     }
 
     /**
-     * Splits a value into segments separated by a period if it is not escaped with a leading "\" escape character.
-     * Also removes the escape character from the result:
-     *
-     * <pre>
-     * "a.b.c.d" -> ["a", "b", "c", "d"]
-     * "a.b\\.c.d" -> ["a", "b.c", "d"]
-     * </pre>
-     * @param value the possibly escaped text to split into segments
-     * @return array containing segments without escape characters
+     * @param sourceName the source name as defined in {@code @Mapping#source}, can be {@code null}
+     * @return the source name with every {@code \.} replaced by a dot
      */
-    private static String[] splitEscapedTextIntoSegments(String value) {
-
-        String[] segments = value.split( "(?<!\\\\)\\." );
-        for ( int i = 0; i < segments.length; i++ ) {
-            segments[i] = segments[i].replaceAll( "\\\\", "" );
-        }
-        return segments;
+    public static String unescapeDots(String sourceName) {
+        return sourceName == null ? null : sourceName.replace( "\\.", "." );
     }
 
     /**
@@ -471,7 +467,10 @@ public class SourceReference extends AbstractReference {
             Type type = deepestProperty.getType();
             Map<String, ReadAccessor> newDeepestReadAccessors = type.getPropertyReadAccessors();
             String parameterName = getParameter().getName();
-            String deepestPropertyFullName = deepestProperty.getFullName();
+            // The full name is split again, so the dots in the property names need to be escaped
+            String deepestPropertyFullName = getPropertyEntries().stream()
+                .map( property -> property.getName().replace( ".", "\\." ) )
+                .collect( Collectors.joining( "." ) );
             for ( Map.Entry<String, ReadAccessor> newDeepestReadAccessorEntry : newDeepestReadAccessors.entrySet() ) {
                 // Always include the parameter name in the new full name.
                 // Otherwise multi source parameters might be reported incorrectly

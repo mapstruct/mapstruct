@@ -388,6 +388,55 @@ class FromMapMappingTest {
             assertThat( target.getTargetName() ).isEqualTo( "John" );
         }
 
+        @ProcessorTest
+        @WithClasses(MapToBeanEscapedSourceMapper.class)
+        void shouldOnlyUnescapeDots() {
+            Map<String, String> source = new HashMap<>();
+            source.put( "first.value", "dot" );
+            source.put( "second\\value", "backslash" );
+
+            MapToBeanEscapedSourceMapper.Target target = MapToBeanEscapedSourceMapper.INSTANCE.map( source );
+
+            assertThat( target.getFirst() ).isEqualTo( "dot" );
+            assertThat( target.getSecond() ).isEqualTo( "backslash" );
+        }
+
+        @ProcessorTest
+        @WithClasses(MapToBeanEscapedSourceMapper.class)
+        void shouldPassUnescapedNameToCondition() {
+            Map<String, String> source = new HashMap<>();
+            source.put( "first.value", "skip first.value" );
+
+            MapToBeanEscapedSourceMapper.Target target = MapToBeanEscapedSourceMapper.INSTANCE.map( source );
+
+            assertThat( target.getFirst() ).isNull();
+        }
+
+        @ProcessorTest
+        @WithClasses(MapToBeanEscapedSourceMapper.class)
+        void shouldMapEscapedKeyToTargetThis() {
+            MapToBeanEscapedSourceMapper.Target nested = new MapToBeanEscapedSourceMapper.Target();
+            nested.setFirst( "one" );
+            nested.setSecond( "two" );
+
+            MapToBeanEscapedSourceMapper.Target target =
+                MapToBeanEscapedSourceMapper.INSTANCE.mapNested( Collections.singletonMap( "some.value", nested ) );
+
+            assertThat( target.getFirst() ).isEqualTo( "one" );
+            assertThat( target.getSecond() ).isEqualTo( "two" );
+        }
+
+        @ProcessorTest
+        @WithClasses(MapToBeanEscapedSourceMapper.class)
+        void shouldMapEscapedKeysFromMultipleMaps() {
+            MapToBeanEscapedSourceMapper.Target target = MapToBeanEscapedSourceMapper.INSTANCE.mapMultiple(
+                Collections.singletonMap( "some.value", "one" ),
+                Collections.singletonMap( "some.value", "two" )
+            );
+
+            assertThat( target.getFirst() ).isEqualTo( "one" );
+            assertThat( target.getSecond() ).isEqualTo( "two" );
+        }
     }
 
     @ProcessorTest

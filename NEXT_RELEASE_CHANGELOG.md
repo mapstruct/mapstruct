@@ -3,6 +3,7 @@
 ### Enhancements
 
 * Avoid redundant null check for a source parameter already covered by the method's null guard (#3133)
+* Support map keys that contain dots in `Mapping#source` by escaping the dot, e.g. `source = "a\\.b"` (#3066)
 
 ### Bugs
 

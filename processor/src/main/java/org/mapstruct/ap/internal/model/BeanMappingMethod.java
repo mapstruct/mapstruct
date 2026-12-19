@@ -1632,7 +1632,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                             .mappingContext( ctx )
                             .sourceMethod( method )
                             .target( targetPropertyName, targetReadAccessor, targetWriteAccessor )
-                            .sourcePropertyName( mapping.getSourceName() )
+                            .sourcePropertyName( SourceReference.unescapeDots( mapping.getSourceName() ) )
                             .sourceReference( sourceRef.withParameter(
                                 sourceParametersReassignments.get( sourceParameter.getName() ) ) )
                             .selectionParameters( mapping.getSelectionParameters() )
