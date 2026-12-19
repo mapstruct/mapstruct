@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.type.DeclaredType;
@@ -53,6 +55,11 @@ import static org.mapstruct.ap.internal.util.Collections.last;
  * @author Filip Hrisafov
  */
 public class SourceReference extends AbstractReference {
+
+    /**
+     * A dot separates nested properties, unless it is escaped with a backslash, e.g. for a map key containing a dot.
+     */
+    private static final Pattern UNESCAPED_DOT = Pattern.compile( "(?<!\\\\)\\." );
 
     /**
      * Builds a {@link SourceReference} from an {@code @Mappping}.
@@ -120,7 +127,9 @@ public class SourceReference extends AbstractReference {
                 );
             }
 
-            String[] segments = sourceNameTrimmed.split( "\\." );
+            String[] segments = UNESCAPED_DOT.splitAsStream( sourceNameTrimmed )
+                .map( SourceReference::unescapeDots )
+                .toArray( String[]::new );
 
             // start with an invalid source reference
             SourceReference result = new SourceReference( null, new ArrayList<>(  ), false );
@@ -356,6 +365,14 @@ public class SourceReference extends AbstractReference {
     }
 
     /**
+     * @param sourceName the source name as defined in {@code @Mapping#source}, can be {@code null}
+     * @return the source name with every {@code \.} replaced by a dot
+     */
+    public static String unescapeDots(String sourceName) {
+        return sourceName == null ? null : sourceName.replace( "\\.", "." );
+    }
+
+    /**
      * Builds a {@link SourceReference} from a property.
      */
     public static class BuilderFromProperty {
@@ -450,7 +467,10 @@ public class SourceReference extends AbstractReference {
             Type type = deepestProperty.getType();
             Map<String, ReadAccessor> newDeepestReadAccessors = type.getPropertyReadAccessors();
             String parameterName = getParameter().getName();
-            String deepestPropertyFullName = deepestProperty.getFullName();
+            // The full name is split again, so the dots in the property names need to be escaped
+            String deepestPropertyFullName = getPropertyEntries().stream()
+                .map( property -> property.getName().replace( ".", "\\." ) )
+                .collect( Collectors.joining( "." ) );
             for ( Map.Entry<String, ReadAccessor> newDeepestReadAccessorEntry : newDeepestReadAccessors.entrySet() ) {
                 // Always include the parameter name in the new full name.
                 // Otherwise multi source parameters might be reported incorrectly
