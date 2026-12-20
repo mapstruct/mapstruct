@@ -7,6 +7,7 @@
 
 ### Bugs
 
+* `@BeanMapping(mappingControl = DeepClone.class)` copies collection elements and map entries by reference (#3516)
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
 
 ### Documentation
