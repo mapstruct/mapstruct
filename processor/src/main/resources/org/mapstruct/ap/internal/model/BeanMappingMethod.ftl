@@ -116,42 +116,25 @@
 
     	</#if>
     </#list>
-    <#if (sourceParameters?size > 1)>
-        <#list sourceParametersNeedingPresenceCheck as sourceParam>
-            <#if (propertyMappingsByParameter(sourceParam)?size > 0)>
-                if ( <@includeModel object=getPresenceCheckByParameter(sourceParam) /> ) {
-                    <#assign sourceParamReassignment = getSourceParameterReassignment(sourceParam)!'' />
-                    <#if sourceParamReassignment?has_content>
-                        <@includeModel object=sourceParamReassignment.type /> ${sourceParamReassignment.name} = ${sourceParam.name}.get();
-
-                    </#if>
-                    <#list propertyMappingsByParameter(sourceParam) as propertyMapping>
-                        <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>
-                    </#list>
-                }
-            </#if>
-        </#list>
-        <#list sourceParametersNotNeedingPresenceCheck as sourceParam>
-            <#if (propertyMappingsByParameter(sourceParam)?size > 0)>
-                <#list propertyMappingsByParameter(sourceParam) as propertyMapping>
-                    <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>
-                </#list>
-            </#if>
-        </#list>
-    <#elseif !propertyMappingsByParameter(sourceParameters[0]).empty>
-        <#if mapNullToDefault>if ( <@includeModel object=getPresenceCheckByParameter(sourceParameters[0]) /> ) {</#if>
-        <#assign sourceParamReassignment = getSourceParameterReassignment(sourceParameters[0])!'' />
-        <#if sourceParamReassignment?has_content>
-            <@includeModel object=sourceParamReassignment.type /> ${sourceParamReassignment.name} = ${sourceParameters[0].name}.get();
-
+    <#list propertyMappingGroups as group>
+        <#if group.presenceCheck??>
+            if ( <@includeModel object=group.presenceCheck /> ) {
         </#if>
-        <#list propertyMappingsByParameter(sourceParameters[0]) as propertyMapping>
+        <#if group.source??>
+            <#assign sourceParamReassignment = getSourceParameterReassignment(group.source)!'' />
+            <#if sourceParamReassignment?has_content>
+                <@includeModel object=sourceParamReassignment.type /> ${sourceParamReassignment.name} = ${group.source.name}.get();
+
+            </#if>
+        </#if>
+        <#list group.mappings as propertyMapping>
             <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>
         </#list>
-        <#if mapNullToDefault>}</#if>
-    </#if>
-    <#list constantMappings as constantMapping>
-         <@includeModel object=constantMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping/>
+        <#if group.presenceCheck??>
+            }
+        <#elseif group.source?? && group_has_next && sourceParameters?size == 1>
+
+        </#if>
     </#list>
     <#list afterMappingReferences as callback>
     	<#if callback_index = 0>

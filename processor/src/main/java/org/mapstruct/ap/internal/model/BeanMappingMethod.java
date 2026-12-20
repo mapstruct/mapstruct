@@ -2240,8 +2240,39 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         return subclassExhaustiveException;
     }
 
-    public List<PropertyMapping> getConstantMappings() {
-        return constantMappings;
+    public List<PropertyMappingGroup> getPropertyMappingGroups() {
+        List<PropertyMappingGroup> groups = new ArrayList<>();
+        if ( propertyMappings.stream().allMatch( mapping -> mapping.getDependsOn().isEmpty() ) ) {
+            // Keep the usual parameter order, followed by constants and expressions.
+            List<Parameter> sources = getSourceParametersNeedingPresenceCheck();
+            sources.addAll( getSourceParametersNotNeedingPresenceCheck() );
+            for ( Parameter source : sources ) {
+                List<PropertyMapping> mappings = propertyMappingsByParameter( source );
+                if ( !mappings.isEmpty() ) {
+                    groups.add( new PropertyMappingGroup( source, getSetterPresenceCheck( source ), mappings ) );
+                }
+            }
+            if ( !constantMappings.isEmpty() ) {
+                groups.add( new PropertyMappingGroup( null, null, constantMappings ) );
+            }
+            return groups;
+        }
+
+        // A single source covered by the guard clause can be unwrapped once for all assignments.
+        if ( getSourceParameters().size() == 1 && !isMapNullToDefault() && !mappingsByParameter.isEmpty() ) {
+            List<PropertyMapping> setters = propertyMappings.stream()
+                .filter( mapping -> !mapping.isConstructorMapping() )
+                .collect( Collectors.toList() );
+            Parameter source = getSourceParameters().get( 0 );
+            return Collections.singletonList( new PropertyMappingGroup( source, null, setters ) );
+        }
+        return PropertyMappingGroup.inDependencyOrder( propertyMappings, getSourceParameters(),
+            this::getSetterPresenceCheck );
+    }
+
+    private PresenceCheck getSetterPresenceCheck(Parameter source) {
+        boolean check = getSourceParameters().size() == 1 ? isMapNullToDefault() : needsPresenceCheck( source );
+        return check ? getPresenceCheckByParameter( source ) : null;
     }
 
     public List<PropertyMapping> getConstructorConstantMappings() {

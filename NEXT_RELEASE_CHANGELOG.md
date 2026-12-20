@@ -8,6 +8,7 @@
 ### Bugs
 
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
+* `@Mapping#dependsOn` ignored for constants, expressions and properties from other source parameters (#619)
 
 ### Documentation
 
