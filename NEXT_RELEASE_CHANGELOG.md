@@ -8,6 +8,8 @@
 ### Bugs
 
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
+* `NullValuePropertyMappingStrategy` not applied in update methods to collection and map properties that only have a setter, e.g. in a builder (#3552)
+* Generated code does not compile for `EnumSet` and `EnumMap` properties in update methods with `NullValuePropertyMappingStrategy#SET_TO_DEFAULT` (#3552)
 
 ### Documentation
 
@@ -20,3 +22,10 @@
 In update methods with `NullValueCheckStrategy#ALWAYS`, a `null` source collection or map used to leave the existing target collection or map untouched.
 Now the `NullValuePropertyMappingStrategy` is applied, like for any other property: with the default `SET_TO_NULL` the target is set to `null`, with `SET_TO_DEFAULT` it is set to an empty collection or map, and with `CLEAR` it is cleared.
 Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing target collection or map.
+
+#### `NullValuePropertyMappingStrategy` is applied to collections and maps without a getter (#3552)
+
+In update methods, a `null` source collection or map used to leave a target property without a getter (e.g. in a builder), or any target property with `CollectionMappingStrategy#TARGET_IMMUTABLE`, untouched.
+Now the setter is called, like for any other property: with `null` for the default `SET_TO_NULL`, and with an empty collection or map for `SET_TO_DEFAULT` (if the type can be instantiated without arguments, which is e.g. not the case for `EnumMap`).
+The same happens when a source presence checker returns `false`.
+Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing value.
