@@ -6,12 +6,15 @@
 package org.mapstruct.ap.test.dependency;
 
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.mapstruct.BeanMapping;
+import org.mapstruct.Context;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.Mappings;
 import org.mapstruct.NullValueMappingStrategy;
+import org.mapstruct.SourceParameterCondition;
 import org.mapstruct.factory.Mappers;
 
 @Mapper
@@ -46,4 +49,16 @@ public interface AddressMapper {
     @Mapping(target = "middleName", constant = "J.", dependsOn = "givenName")
     @Mapping(target = "givenName", source = "firstName")
     AddressDto withConstantBetweenProperties(Optional<Address> address);
+
+    @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+    @Mapping(target = "surName", source = "lastName", dependsOn = "middleName")
+    @Mapping(target = "middleName", constant = "J.", dependsOn = "givenName")
+    @Mapping(target = "givenName", source = "firstName")
+    AddressDto withSourceCondition(Address address, @Context AtomicInteger checks);
+
+    @SourceParameterCondition
+    default boolean isPresent(Address address, @Context AtomicInteger checks) {
+        checks.incrementAndGet();
+        return address != null;
+    }
 }

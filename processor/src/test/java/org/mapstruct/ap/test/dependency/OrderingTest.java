@@ -6,6 +6,7 @@
 package org.mapstruct.ap.test.dependency;
 
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.mapstruct.Mapping;
 import org.mapstruct.ap.testutil.IssueKey;
@@ -90,6 +91,20 @@ public class OrderingTest {
         assertThat( AddressMapper.INSTANCE.withConstantBetweenProperties( Optional.of( address ) ).getFullName() )
             .isEqualTo( "Bob J. McRobb" );
         assertThat( AddressMapper.INSTANCE.withConstantBetweenProperties( Optional.empty() ) ).isNull();
+    }
+
+    @ProcessorTest
+    @IssueKey("619")
+    public void shouldEvaluateSourceConditionOnceAcrossSeparatedAssignments() {
+        Address address = new Address();
+        address.setFirstName( "Bob" );
+        address.setLastName( "McRobb" );
+        AtomicInteger checks = new AtomicInteger();
+
+        AddressDto target = AddressMapper.INSTANCE.withSourceCondition( address, checks );
+
+        assertThat( target.getFullName() ).isEqualTo( "Bob J. McRobb" );
+        assertThat( checks.get() ).isEqualTo( 1 );
     }
 
     @ProcessorTest

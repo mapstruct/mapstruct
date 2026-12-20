@@ -117,7 +117,10 @@
     	</#if>
     </#list>
     <#list propertyMappingGroups as group>
-        <#if group.presenceCheck??>
+        <#if group.presenceVariable??>
+            boolean ${group.presenceVariable} = <@includeModel object=group.presenceCheck />;
+            if ( ${group.presenceVariable} ) {
+        <#elseif group.presenceCheck??>
             if ( <@includeModel object=group.presenceCheck /> ) {
         </#if>
         <#if group.source??>

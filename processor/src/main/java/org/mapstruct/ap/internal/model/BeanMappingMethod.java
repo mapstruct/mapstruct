@@ -93,6 +93,7 @@ import static org.mapstruct.ap.internal.util.Message.PROPERTYMAPPING_CANNOT_DETE
 public class BeanMappingMethod extends NormalTypeMappingMethod {
 
     private final List<PropertyMapping> propertyMappings;
+    private final List<PropertyMappingGroup> propertyMappingGroups;
     private final Map<String, List<PropertyMapping>> mappingsByParameter;
     private final Map<String, List<PropertyMapping>> constructorMappingsByParameter;
     private final Map<String, PresenceCheck> presenceChecksByParameter;
@@ -2197,8 +2198,6 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         this.afterMappingReferencesWithFinalizedReturnType = afterMappingReferencesWithFinalizedReturnType;
         this.afterMappingReferencesWithOptionalReturnType = afterMappingReferencesWithOptionalReturnType;
 
-        // initialize constant mappings as all mappings, but take out the ones that can be contributed to a
-        // parameter mapping.
         this.mappingsByParameter = new HashMap<>();
         this.constantMappings = new ArrayList<>( propertyMappings.size() );
         this.presenceChecksByParameter = presenceChecksByParameter;
@@ -2234,6 +2233,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             : null;
         this.subclassMappings = subclassMappings;
         this.sourceParametersReassignments = sourceParametersReassignments;
+        this.propertyMappingGroups = createPropertyMappingGroups( existingVariableNames );
     }
 
     public Type getSubclassExhaustiveException() {
@@ -2241,6 +2241,10 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
     }
 
     public List<PropertyMappingGroup> getPropertyMappingGroups() {
+        return propertyMappingGroups;
+    }
+
+    private List<PropertyMappingGroup> createPropertyMappingGroups(Collection<String> existingVariableNames) {
         List<PropertyMappingGroup> groups = new ArrayList<>();
         if ( propertyMappings.stream().allMatch( mapping -> mapping.getDependsOn().isEmpty() ) ) {
             // Keep the usual parameter order, followed by constants and expressions.
@@ -2267,7 +2271,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return Collections.singletonList( new PropertyMappingGroup( source, null, setters ) );
         }
         return PropertyMappingGroup.inDependencyOrder( propertyMappings, getSourceParameters(),
-            this::getSetterPresenceCheck );
+            this::getSetterPresenceCheck, existingVariableNames );
     }
 
     private PresenceCheck getSetterPresenceCheck(Parameter source) {
