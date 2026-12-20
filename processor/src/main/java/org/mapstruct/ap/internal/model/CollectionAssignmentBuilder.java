@@ -71,6 +71,7 @@ public class CollectionAssignmentBuilder {
     private Type targetType;
     private String targetPropertyName;
     private AccessorType targetAccessorType;
+    private boolean multipleSetters;
     private Assignment assignment;
     private SourceRHS sourceRHS;
     private NullValueCheckStrategyGem nvcs;
@@ -133,6 +134,11 @@ public class CollectionAssignmentBuilder {
 
     public CollectionAssignmentBuilder nullValuePropertyMappingStrategy( NullValuePropertyMappingStrategyGem nvpms ) {
         this.nvpms = nvpms;
+        return this;
+    }
+
+    public CollectionAssignmentBuilder multipleSetters(boolean multipleSetters) {
+        this.multipleSetters = multipleSetters;
         return this;
     }
 
@@ -216,7 +222,9 @@ public class CollectionAssignmentBuilder {
                     method.getThrownTypes(),
                     targetType,
                     ctx.getTypeFactory(),
-                    targetAccessorType.isFieldAssignment()
+                    targetAccessorType.isFieldAssignment(),
+                    method.isUpdateMethod() && nvpms == SET_TO_NULL,
+                    multipleSetters
                 );
             }
             else if ( canBeMappedOrDirectlyAssigned( result ) ) {

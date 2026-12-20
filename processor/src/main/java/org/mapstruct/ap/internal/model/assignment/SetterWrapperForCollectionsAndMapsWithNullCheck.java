@@ -25,6 +25,8 @@ import static org.mapstruct.ap.internal.model.common.Assignment.AssignmentType.D
  */
 public class SetterWrapperForCollectionsAndMapsWithNullCheck extends WrapperForCollectionsAndMaps {
 
+    private final boolean setExplicitlyToNull;
+    private final boolean mustCastForNull;
     private final Type targetType;
     private final TypeFactory typeFactory;
     private final NewInstanceCreation newInstance;
@@ -34,12 +36,24 @@ public class SetterWrapperForCollectionsAndMapsWithNullCheck extends WrapperForC
         Type targetType,
         TypeFactory typeFactory,
         boolean fieldAssignment) {
+        this( decoratedAssignment, thrownTypesToExclude, targetType, typeFactory, fieldAssignment, false, false );
+    }
+
+    public SetterWrapperForCollectionsAndMapsWithNullCheck(Assignment decoratedAssignment,
+        List<Type> thrownTypesToExclude,
+        Type targetType,
+        TypeFactory typeFactory,
+        boolean fieldAssignment,
+        boolean setExplicitlyToNull,
+        boolean mustCastForNull) {
         super(
             decoratedAssignment,
             thrownTypesToExclude,
             targetType,
             fieldAssignment
         );
+        this.setExplicitlyToNull = setExplicitlyToNull;
+        this.mustCastForNull = mustCastForNull;
         this.targetType = targetType;
         this.typeFactory = typeFactory;
         this.newInstance = NewInstanceCreation.forType( targetType );
@@ -57,7 +71,18 @@ public class SetterWrapperForCollectionsAndMapsWithNullCheck extends WrapperForC
         if ( isDirectAssignment() || getSourcePresenceCheckerReference() == null ) {
             imported.addAll( getNullCheckLocalVarType().getImportTypes() );
         }
+        if ( setExplicitlyToNull && mustCastForNull ) {
+            imported.add( targetType );
+        }
         return imported;
+    }
+
+    public boolean isSetExplicitlyToNull() {
+        return setExplicitlyToNull;
+    }
+
+    public boolean isMustCastForNull() {
+        return mustCastForNull;
     }
 
     public NewInstanceCreation getNewInstance() {

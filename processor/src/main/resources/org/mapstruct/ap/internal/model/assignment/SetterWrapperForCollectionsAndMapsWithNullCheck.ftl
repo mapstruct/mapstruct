@@ -18,6 +18,10 @@
   <@lib.handleLocalVarNullCheck needs_explicit_local_var=directAssignment>
       <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if directAssignment><@wrapLocalVarInCollectionInitializer/><#else><@lib.handleWithAssignmentOrNullCheckVar/></#if></@lib.handleWrite>;
   </@lib.handleLocalVarNullCheck>
+  <#if setExplicitlyToNull && !ext.defaultValueAssignment?? && !sourcePresenceCheckerReference??>else {
+      ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWrite><#if mustCastForNull>(<@includeModel object=ext.targetType/>) </#if>null</@lib.handleWrite>;
+  }
+  </#if>
 </#macro>
 <#--
   wraps the local variable in a collection initializer (new collection, or EnumSet.copyOf)

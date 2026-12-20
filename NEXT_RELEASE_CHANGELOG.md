@@ -20,3 +20,8 @@
 In update methods with `NullValueCheckStrategy#ALWAYS`, a `null` source collection or map used to leave the existing target collection or map untouched.
 Now the `NullValuePropertyMappingStrategy` is applied, like for any other property: with the default `SET_TO_NULL` the target is set to `null`, with `SET_TO_DEFAULT` it is set to an empty collection or map, and with `CLEAR` it is cleared.
 Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing target collection or map.
+
+#### Updating a collection or map through a setter without a getter (#3552)
+
+With the default `NullValuePropertyMappingStrategy#SET_TO_NULL`, a null source collection or map now resets the property on a builder without a getter.
+Use `NullValuePropertyMappingStrategy#IGNORE` to retain the previous value.

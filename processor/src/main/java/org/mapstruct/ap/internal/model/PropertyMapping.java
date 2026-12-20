@@ -765,6 +765,7 @@ public class PropertyMapping extends ModelElement {
                 .targetType( targetType )
                 .targetPropertyName( targetPropertyName )
                 .targetAccessorType( targetAccessorType )
+                .multipleSetters( hasTwoOrMoreSettersWithName() )
                 .rightHandSide( rightHandSide )
                 .assignment( rhs )
                 .nullValueCheckStrategy( hasDefaultValueOrDefaultExpression() ? ALWAYS : nvcs )
