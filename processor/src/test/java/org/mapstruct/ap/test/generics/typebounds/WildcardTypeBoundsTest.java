@@ -5,8 +5,6 @@
  */
 package org.mapstruct.ap.test.generics.typebounds;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
 import javax.tools.Diagnostic.Kind;
 
 import org.mapstruct.ap.testutil.IssueKey;
@@ -15,6 +13,8 @@ import org.mapstruct.ap.testutil.WithClasses;
 import org.mapstruct.ap.testutil.compilation.annotation.CompilationResult;
 import org.mapstruct.ap.testutil.compilation.annotation.Diagnostic;
 import org.mapstruct.ap.testutil.compilation.annotation.ExpectedCompilationOutcome;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * @author Ben Zegveld
@@ -103,5 +103,21 @@ class WildcardTypeBoundsTest {
         )
     )
     void mapsTypeVarExtendNotAllowed() {
+    }
+
+    @ProcessorTest
+    @WithClasses( { WildcardFieldExtendsMapper.class } )
+    void mapsFieldWithWildcard() {
+        WildcardFieldExtendsMapper.FieldSource<WildcardImpl> source = new WildcardFieldExtendsMapper.FieldSource<>();
+        source.object = new WildcardImpl();
+        source.object.setContents( "Test contents" );
+
+        assertThat( WildcardFieldExtendsMapper.INSTANCE.map( source ).getObject() ).isEqualTo( "Test contents" );
+
+        WildcardFieldExtendsMapper.FieldSourceContainer container =
+            new WildcardFieldExtendsMapper.FieldSourceContainer();
+        container.contained = source;
+
+        assertThat( WildcardFieldExtendsMapper.INSTANCE.map( container ).getObject() ).isEqualTo( "Test contents" );
     }
 }

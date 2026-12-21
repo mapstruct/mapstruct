@@ -99,7 +99,10 @@ public class Filters {
                 recordComponent.getSimpleName().toString(),
                 ReadAccessor.fromRecordComponent(
                     recordComponent,
-                    typeUtils.asMemberOf( (DeclaredType) typeMirror, recordComponent ),
+                    withoutWildcard(
+                        typeUtils.asMemberOf( (DeclaredType) typeMirror, recordComponent ),
+                        recordComponent.asType()
+                    ),
                     nullabilityResolver
                 )
             );
@@ -109,24 +112,34 @@ public class Filters {
     }
 
     private TypeMirror getReturnType(ExecutableElement executableElement) {
-        TypeMirror returnType = getMethodAsMemberOfDefiningClass( executableElement ).getReturnType();
-        if ( returnType.getKind() == TypeKind.WILDCARD ) {
-            // we got 2 versions of wildcards: '?' or '? extends ...'
-            if ( ( (WildcardType) returnType ).getExtendsBound() != null ) {
-                // in case of '? extends ...' we want to return the '...' part.
-                return ( (WildcardType) returnType ).getExtendsBound();
+        return withoutWildcard(
+            getMethodAsMemberOfDefiningClass( executableElement ).getReturnType(),
+            executableElement.getReturnType()
+        );
+    }
+
+    /**
+     * Replaces a wildcard or type variable, which the accessed type can be when the type is e.g. {@code Source<?>},
+     * with its bound.
+     *
+     * @param accessedType the type of the accessor as member of the type
+     * @param declaredType the type of the accessor as declared
+     *
+     * @return the bound of a wildcard or type variable, otherwise the accessed type
+     */
+    private TypeMirror withoutWildcard(TypeMirror accessedType, TypeMirror declaredType) {
+        if ( accessedType.getKind() == TypeKind.WILDCARD ) {
+            TypeMirror extendsBound = ( (WildcardType) accessedType ).getExtendsBound();
+            if ( extendsBound != null ) {
+                return extendsBound;
             }
-            // in case of just '?', we want to look at the original methods return type and see if that one has an
-            // upperbound, for example: <T extends ...> in that case we want to return the '...' here. The
-            // getUpperBound() method handles this for us, in case of no extends it will return the TypeMirror for the
-            // Object class.
-            return ( (TypeVariable) executableElement.getReturnType() ).getUpperBound();
+            // for '?' the bound of the declared type variable, e.g. 'T extends Bound', is used
+            return ( (TypeVariable) declaredType ).getUpperBound();
         }
-        if ( returnType.getKind() == TypeKind.TYPEVAR ) {
-            // using <TYPEVAR extends ...> directly is not supported yet.
-            return ( (TypeVariable) executableElement.getReturnType() ).getUpperBound();
+        if ( accessedType.getKind() == TypeKind.TYPEVAR ) {
+            return ( (TypeVariable) declaredType ).getUpperBound();
         }
-        return returnType;
+        return accessedType;
     }
 
     public interface FieldAccessorCreator <R> {
@@ -165,7 +178,10 @@ public class Filters {
     }
 
     private TypeMirror getWithinContext( VariableElement variableElement ) {
-        return typeUtils.asMemberOf( (DeclaredType) typeMirror, variableElement );
+        return withoutWildcard(
+            typeUtils.asMemberOf( (DeclaredType) typeMirror, variableElement ),
+            variableElement.asType()
+        );
     }
 
     public List<Accessor> adderMethodsIn(List<ExecutableElement> elements) {
