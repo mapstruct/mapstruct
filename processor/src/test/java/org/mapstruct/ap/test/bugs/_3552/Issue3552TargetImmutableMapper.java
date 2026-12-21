@@ -5,6 +5,7 @@
  */
 package org.mapstruct.ap.test.bugs._3552;
 
+import java.util.Collections;
 import java.util.List;
 
 import org.mapstruct.BeanMapping;
@@ -41,7 +42,7 @@ public interface Issue3552TargetImmutableMapper {
     }
 
     class Target {
-        private List<String> values = List.of( "existing" );
+        private List<String> values = Collections.singletonList( "existing" );
 
         public List<String> getValues() {
             return values;

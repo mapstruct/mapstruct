@@ -5,8 +5,7 @@
  */
 package org.mapstruct.ap.test.bugs._3552;
 
-import java.util.List;
-import java.util.Map;
+import java.util.Collections;
 
 import org.mapstruct.ap.testutil.IssueKey;
 import org.mapstruct.ap.testutil.ProcessorTest;
@@ -108,9 +107,9 @@ class Issue3552Test {
     private static Room.Builder existingRoom() {
         return Room.builder()
             .name( "existing" )
-            .photos( List.of( "existing" ) )
-            .sizes( List.of( "existing" ) )
-            .tags( List.of( "existing" ) )
-            .attributes( Map.of( "existing", "value" ) );
+            .photos( Collections.singletonList( "existing" ) )
+            .sizes( Collections.singletonList( "existing" ) )
+            .tags( Collections.singletonList( "existing" ) )
+            .attributes( Collections.singletonMap( "existing", "value" ) );
     }
 }

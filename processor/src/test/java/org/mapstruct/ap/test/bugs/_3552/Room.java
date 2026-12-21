@@ -5,6 +5,7 @@
  */
 package org.mapstruct.ap.test.bugs._3552;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -75,7 +76,7 @@ public class Room {
         }
 
         public Builder tags(String tags) {
-            this.tags = List.of( tags.split( "," ) );
+            this.tags = Arrays.asList( tags.split( "," ) );
             return this;
         }
 
