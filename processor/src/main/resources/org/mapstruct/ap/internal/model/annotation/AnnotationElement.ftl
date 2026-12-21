@@ -6,43 +6,32 @@
 
 -->
 <#-- @ftlvariable name="" type="org.mapstruct.ap.internal.model.annotation.AnnotationElement" -->
-<@compress single_line=true>
-  <#if elementName??>
-    ${elementName} =
-  </#if>
-  <#if (values?size > 1) >
-    {
-  </#if>
-  <#-- rt and lt tags below are for formatting the arrays so that there are no spaces before ',' -->
-  <#list values as value>
+<#-- No <@compress> here: it would also collapse whitespace inside String values -->
+<#if elementName??>${elementName} = </#if><#if (values?size > 1) >{ </#if><#t>
+<#list values as value>
     <#if boolean>
-      ${value?c}<#rt>
+        ${value?c}<#t>
     <#elseif byte>
-      ${value}<#rt>
+        ${value}<#t>
     <#elseif character>
-      '${value}'<#rt>
+        '${(value == "'")?then(r"\'", value?j_string)}'<#t>
     <#elseif class>
-      <@includeModel object=value raw=true/>.class<#rt>
+        <@includeModel object=value raw=true/>.class<#t>
     <#elseif double>
-      ${value?c}<#rt>
+        ${value?c}<#t>
     <#elseif enum>
-      <@includeModel object=value/><#rt>
+        <@includeModel object=value/><#t>
     <#elseif float>
-      ${value?c}f<#rt>
+        ${value?c}f<#t>
     <#elseif integer>
-      ${value?c}<#rt>
+        ${value?c}<#t>
     <#elseif long>
-      ${value?c}L<#rt>
+        ${value?c}L<#t>
     <#elseif short>
-      ${value?c}<#rt>
+        ${value?c}<#t>
     <#elseif string>
-      "${value}"<#rt>
+        "${value?j_string}"<#t>
     </#if>
-    <#if value_has_next>
-      , <#lt>
-    </#if>
-  </#list>
-  <#if (values?size > 1) >
-    }
-  </#if>
-</@compress>
+    <#if value_has_next>, </#if><#t>
+</#list>
+<#if (values?size > 1) > }</#if><#t>
