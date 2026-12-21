@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.AnnotationValue;
 
@@ -34,10 +36,10 @@ import static org.mapstruct.ap.internal.util.Collections.last;
  * It contains the source parameter, and all individual (nested) property entries. So consider the following
  * mapping method:
  *
- * <pre>
+ * <pre><code class='java'>
  * &#64;Mapping(target = "propC", source = "in.propA.propB")
  * TypeB mappingMethod(TypeA in);
- * </pre>
+ * </code></pre>
  *
  * Then:
  * <ul>
@@ -52,6 +54,11 @@ import static org.mapstruct.ap.internal.util.Collections.last;
  * @author Filip Hrisafov
  */
 public class SourceReference extends AbstractReference {
+
+    /**
+     * A dot separates nested properties, unless it is escaped with a backslash, e.g. for a map key containing a dot.
+     */
+    private static final Pattern UNESCAPED_DOT = Pattern.compile( "(?<!\\\\)\\." );
 
     /**
      * Builds a {@link SourceReference} from an {@code @Mappping}.
@@ -119,7 +126,9 @@ public class SourceReference extends AbstractReference {
                 );
             }
 
-            String[] segments = sourceNameTrimmed.split( "\\." );
+            String[] segments = UNESCAPED_DOT.splitAsStream( sourceNameTrimmed )
+                .map( SourceReference::unescapeDots )
+                .toArray( String[]::new );
 
             // start with an invalid source reference
             SourceReference result = new SourceReference( null, new ArrayList<>(  ), false );
@@ -323,9 +332,13 @@ public class SourceReference extends AbstractReference {
             Type newType = type;
             for ( int i = 0; i < entryNames.length; i++ ) {
                 boolean matchFound = false;
-                ReadAccessor readAccessor = newType.getReadAccessor( entryNames[i], i > 0 || allowedMapToBean );
+                Type sourceType = newType;
+                if ( sourceType.isOptionalType() ) {
+                    sourceType = sourceType.getOptionalBaseType();
+                }
+                ReadAccessor readAccessor = sourceType.getReadAccessor( entryNames[i], i > 0 || allowedMapToBean );
                 if ( readAccessor != null ) {
-                    PresenceCheckAccessor presenceChecker = newType.getPresenceChecker( entryNames[i] );
+                    PresenceCheckAccessor presenceChecker = sourceType.getPresenceChecker( entryNames[i] );
                     newType = typeFactory.getReturnType( readAccessor );
                     sourceEntries.add( forSourceReference(
                         Arrays.copyOf( entryNames, i + 1 ),
@@ -345,6 +358,14 @@ public class SourceReference extends AbstractReference {
         private void reportMappingError(Message msg, Object... objects) {
             messager.printMessage( method.getExecutable(), annotationMirror, sourceAnnotationValue, msg, objects );
         }
+    }
+
+    /**
+     * @param sourceName the source name as defined in {@code @Mapping#source}, can be {@code null}
+     * @return the source name with every {@code \.} replaced by a dot
+     */
+    public static String unescapeDots(String sourceName) {
+        return sourceName == null ? null : sourceName.replace( "\\.", "." );
     }
 
     /**
@@ -442,7 +463,10 @@ public class SourceReference extends AbstractReference {
             Type type = deepestProperty.getType();
             Map<String, ReadAccessor> newDeepestReadAccessors = type.getPropertyReadAccessors();
             String parameterName = getParameter().getName();
-            String deepestPropertyFullName = deepestProperty.getFullName();
+            // The full name is split again, so the dots in the property names need to be escaped
+            String deepestPropertyFullName = getPropertyEntries().stream()
+                .map( property -> property.getName().replace( ".", "\\." ) )
+                .collect( Collectors.joining( "." ) );
             for ( Map.Entry<String, ReadAccessor> newDeepestReadAccessorEntry : newDeepestReadAccessors.entrySet() ) {
                 // Always include the parameter name in the new full name.
                 // Otherwise multi source parameters might be reported incorrectly
@@ -458,6 +482,13 @@ public class SourceReference extends AbstractReference {
             }
         }
         return result;
+    }
+
+    public SourceReference withParameter(Parameter parameter) {
+        if ( parameter == null || getParameter() == parameter ) {
+            return this;
+        }
+        return new SourceReference( parameter, getPropertyEntries(), isValid() );
     }
 
 }

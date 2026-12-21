@@ -32,27 +32,26 @@ public class SubclassInterfaceMapperImpl implements SubclassInterfaceMapper {
     }
 
     protected SubTarget subSourceToSubTarget(SubSource subSource) {
-        if ( subSource == null ) {
-            return null;
-        }
 
         SubTarget subTarget = new SubTarget();
 
+        subTarget.setParentValue( subSource.getParentValue() );
+        subTarget.setImplementedParentValue( subSource.getImplementedParentValue() );
         subTarget.setValue( subSource.getValue() );
 
         return subTarget;
     }
 
     protected SubTargetOther subSourceOtherToSubTargetOther(SubSourceOther subSourceOther) {
-        if ( subSourceOther == null ) {
-            return null;
-        }
 
         String finalValue = null;
 
         finalValue = subSourceOther.getFinalValue();
 
         SubTargetOther subTargetOther = new SubTargetOther( finalValue );
+
+        subTargetOther.setParentValue( subSourceOther.getParentValue() );
+        subTargetOther.setImplementedParentValue( subSourceOther.getImplementedParentValue() );
 
         return subTargetOther;
     }

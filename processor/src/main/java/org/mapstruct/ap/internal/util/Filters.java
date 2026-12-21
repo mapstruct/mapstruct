@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
@@ -26,7 +25,9 @@ import javax.lang.model.type.TypeVariable;
 import javax.lang.model.type.WildcardType;
 
 import org.mapstruct.ap.internal.util.accessor.Accessor;
-import org.mapstruct.ap.internal.util.accessor.ExecutableElementAccessor;
+import org.mapstruct.ap.internal.util.accessor.ElementAccessor;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
+import org.mapstruct.ap.internal.util.accessor.NullabilityResolver;
 import org.mapstruct.ap.internal.util.accessor.ReadAccessor;
 
 import static org.mapstruct.ap.internal.util.Collections.first;
@@ -42,75 +43,69 @@ import static org.mapstruct.ap.internal.util.accessor.AccessorType.SETTER;
 public class Filters {
 
     private static final Method RECORD_COMPONENTS_METHOD;
-    private static final Method RECORD_COMPONENT_ACCESSOR_METHOD;
 
     static {
         Method recordComponentsMethod;
-        Method recordComponentAccessorMethod;
         try {
             recordComponentsMethod = TypeElement.class.getMethod( "getRecordComponents" );
-            recordComponentAccessorMethod = Class.forName( "javax.lang.model.element.RecordComponentElement" )
-                .getMethod( "getAccessor" );
         }
-        catch ( NoSuchMethodException | ClassNotFoundException e ) {
+        catch ( NoSuchMethodException e ) {
             recordComponentsMethod = null;
-            recordComponentAccessorMethod = null;
         }
         RECORD_COMPONENTS_METHOD = recordComponentsMethod;
-        RECORD_COMPONENT_ACCESSOR_METHOD = recordComponentAccessorMethod;
     }
 
     private final AccessorNamingUtils accessorNaming;
     private final TypeUtils typeUtils;
+    private final NullabilityResolver nullabilityResolver;
     private final TypeMirror typeMirror;
 
-    public Filters(AccessorNamingUtils accessorNaming, TypeUtils typeUtils, TypeMirror typeMirror) {
+    public Filters(AccessorNamingUtils accessorNaming, TypeUtils typeUtils, NullabilityResolver nullabilityResolver,
+                   TypeMirror typeMirror) {
         this.accessorNaming = accessorNaming;
         this.typeUtils = typeUtils;
+        this.nullabilityResolver = nullabilityResolver;
         this.typeMirror = typeMirror;
     }
 
     public List<ReadAccessor> getterMethodsIn(List<ExecutableElement> elements) {
         return elements.stream()
             .filter( accessorNaming::isGetterMethod )
-            .map( method ->  ReadAccessor.fromGetter( method, getReturnType( method ) ) )
+            .map( method -> ReadAccessor.fromGetter( method, getReturnType( method ), nullabilityResolver ) )
             .collect( Collectors.toCollection( LinkedList::new ) );
     }
 
     @SuppressWarnings("unchecked")
-    public List<Element> recordComponentsIn(TypeElement typeElement) {
+    public List<VariableElement> recordComponentsIn(TypeElement typeElement) {
         if ( RECORD_COMPONENTS_METHOD == null ) {
             return java.util.Collections.emptyList();
         }
 
         try {
-            return (List<Element>) RECORD_COMPONENTS_METHOD.invoke( typeElement );
+            return (List<VariableElement>) RECORD_COMPONENTS_METHOD.invoke( typeElement );
         }
         catch ( IllegalAccessException | InvocationTargetException e ) {
             return java.util.Collections.emptyList();
         }
     }
 
-    public Map<String, ReadAccessor> recordAccessorsIn(Collection<Element> recordComponents) {
-        if ( RECORD_COMPONENT_ACCESSOR_METHOD == null ) {
+    public Map<String, ReadAccessor> recordAccessorsIn(Collection<VariableElement> recordComponents) {
+        if ( recordComponents.isEmpty() ) {
             return java.util.Collections.emptyMap();
         }
-        try {
-            Map<String, ReadAccessor> recordAccessors = new LinkedHashMap<>();
-            for ( Element recordComponent : recordComponents ) {
-                ExecutableElement recordExecutableElement =
-                    (ExecutableElement) RECORD_COMPONENT_ACCESSOR_METHOD.invoke( recordComponent );
-                recordAccessors.put(
-                    recordComponent.getSimpleName().toString(),
-                    ReadAccessor.fromGetter( recordExecutableElement, getReturnType( recordExecutableElement ) )
-                );
-            }
+        Map<String, ReadAccessor> recordAccessors = new LinkedHashMap<>();
+        for ( VariableElement recordComponent : recordComponents ) {
+            recordAccessors.put(
+                recordComponent.getSimpleName().toString(),
+                ReadAccessor.fromRecordComponent(
+                    recordComponent,
+                    typeUtils.asMemberOf( (DeclaredType) typeMirror, recordComponent ),
+                    nullabilityResolver
+                )
+            );
+        }
 
-            return recordAccessors;
-        }
-        catch ( IllegalAccessException | InvocationTargetException e ) {
-            return java.util.Collections.emptyMap();
-        }
+        return recordAccessors;
     }
 
     private TypeMirror getReturnType(ExecutableElement executableElement) {
@@ -134,10 +129,16 @@ public class Filters {
         return returnType;
     }
 
-    public <T> List<T> fieldsIn(List<VariableElement> accessors, Function<VariableElement, T> creator) {
+    public interface FieldAccessorCreator <R> {
+        R create(VariableElement variableElement, TypeMirror accessedType, Nullability nullability);
+    }
+
+    public <T> List<T> fieldsIn(List<VariableElement> accessors, FieldAccessorCreator<T> creator,
+                                NullabilityResolver nullabilityResolver) {
         return accessors.stream()
             .filter( Fields::isFieldAccessor )
-            .map( creator )
+            .map( variableElement -> creator.create( variableElement, getWithinContext( variableElement ),
+                    nullabilityResolver.getFieldNullability( variableElement ) ) )
             .collect( Collectors.toCollection( LinkedList::new ) );
     }
 
@@ -150,7 +151,8 @@ public class Filters {
     public List<Accessor> setterMethodsIn(List<ExecutableElement> elements) {
         return elements.stream()
             .filter( accessorNaming::isSetterMethod )
-            .map( method ->  new ExecutableElementAccessor( method, getFirstParameter( method ), SETTER ) )
+            .map( method -> new ElementAccessor( method, getFirstParameter( method ), SETTER,
+                    nullabilityResolver.getParameterNullability( method.getParameters().get( 0 ) ) ) )
             .collect( Collectors.toCollection( LinkedList::new ) );
     }
 
@@ -162,10 +164,15 @@ public class Filters {
         return (ExecutableType) typeUtils.asMemberOf( (DeclaredType) typeMirror, executableElement );
     }
 
+    private TypeMirror getWithinContext( VariableElement variableElement ) {
+        return typeUtils.asMemberOf( (DeclaredType) typeMirror, variableElement );
+    }
+
     public List<Accessor> adderMethodsIn(List<ExecutableElement> elements) {
         return elements.stream()
             .filter( accessorNaming::isAdderMethod )
-            .map( method -> new ExecutableElementAccessor( method, getFirstParameter( method ), ADDER ) )
+            .map( method -> new ElementAccessor( method, getFirstParameter( method ), ADDER,
+                    nullabilityResolver.getParameterNullability( method.getParameters().get( 0 ) ) ) )
             .collect( Collectors.toCollection( LinkedList::new ) );
     }
 }

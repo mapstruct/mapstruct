@@ -9,10 +9,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
+import org.mapstruct.ap.internal.model.HelperMethod;
 import org.mapstruct.ap.internal.model.TypeConversion;
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.ConversionContext;
-import org.mapstruct.ap.internal.model.HelperMethod;
 import org.mapstruct.ap.internal.model.common.Type;
 
 /**
@@ -27,7 +27,8 @@ public abstract class SimpleConversion implements ConversionProvider {
         String toExpression = getToExpression( conversionContext );
         return new TypeConversion( getToConversionImportTypes( conversionContext ),
             getToConversionExceptionTypes( conversionContext ),
-            toExpression
+            toExpression,
+            conversionContext.getTargetType()
         );
     }
 
@@ -36,7 +37,8 @@ public abstract class SimpleConversion implements ConversionProvider {
         String fromExpression = getFromExpression( conversionContext );
         return new TypeConversion( getFromConversionImportTypes( conversionContext ),
             getFromConversionExceptionTypes( conversionContext ),
-            fromExpression
+            fromExpression,
+            conversionContext.getSourceType()
         );
     }
 

@@ -52,21 +52,17 @@ public class SubclassAbstractMapperImpl implements SubclassAbstractMapper {
     }
 
     protected SubTarget subSourceToSubTarget(SubSource subSource) {
-        if ( subSource == null ) {
-            return null;
-        }
 
         SubTarget subTarget = new SubTarget();
 
+        subTarget.setParentValue( subSource.getParentValue() );
+        subTarget.setImplementedParentValue( subSource.getImplementedParentValue() );
         subTarget.setValue( subSource.getValue() );
 
         return subTarget;
     }
 
     protected SubTargetOther subSourceOtherToSubTargetOther(SubSourceOther subSourceOther) {
-        if ( subSourceOther == null ) {
-            return null;
-        }
 
         String finalValue = null;
 
@@ -74,13 +70,13 @@ public class SubclassAbstractMapperImpl implements SubclassAbstractMapper {
 
         SubTargetOther subTargetOther = new SubTargetOther( finalValue );
 
+        subTargetOther.setParentValue( subSourceOther.getParentValue() );
+        subTargetOther.setImplementedParentValue( subSourceOther.getImplementedParentValue() );
+
         return subTargetOther;
     }
 
     protected SubSourceSeparate subTargetSeparateToSubSourceSeparate(SubTargetSeparate subTargetSeparate) {
-        if ( subTargetSeparate == null ) {
-            return null;
-        }
 
         String separateValue = null;
 
@@ -88,13 +84,13 @@ public class SubclassAbstractMapperImpl implements SubclassAbstractMapper {
 
         SubSourceSeparate subSourceSeparate = new SubSourceSeparate( separateValue );
 
+        subSourceSeparate.setParentValue( subTargetSeparate.getParentValue() );
+        subSourceSeparate.setImplementedParentValue( subTargetSeparate.getImplementedParentValue() );
+
         return subSourceSeparate;
     }
 
     protected SubSourceOverride subTargetOtherToSubSourceOverride(SubTargetOther subTargetOther) {
-        if ( subTargetOther == null ) {
-            return null;
-        }
 
         String finalValue = null;
 
@@ -102,16 +98,18 @@ public class SubclassAbstractMapperImpl implements SubclassAbstractMapper {
 
         SubSourceOverride subSourceOverride = new SubSourceOverride( finalValue );
 
+        subSourceOverride.setParentValue( subTargetOther.getParentValue() );
+        subSourceOverride.setImplementedParentValue( subTargetOther.getImplementedParentValue() );
+
         return subSourceOverride;
     }
 
     protected SubSource subTargetToSubSource(SubTarget subTarget) {
-        if ( subTarget == null ) {
-            return null;
-        }
 
         SubSource subSource = new SubSource();
 
+        subSource.setParentValue( subTarget.getParentValue() );
+        subSource.setImplementedParentValue( subTarget.getImplementedParentValue() );
         subSource.setValue( subTarget.getValue() );
 
         return subSource;

@@ -11,7 +11,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 
 import org.mapstruct.ap.internal.gem.BuilderGem;
 import org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem;
@@ -34,12 +38,16 @@ import org.mapstruct.ap.internal.model.common.Parameter;
 import org.mapstruct.ap.internal.model.common.PresenceCheck;
 import org.mapstruct.ap.internal.model.common.SourceRHS;
 import org.mapstruct.ap.internal.model.common.Type;
+import org.mapstruct.ap.internal.model.common.TypeInstance;
 import org.mapstruct.ap.internal.model.presence.AllPresenceChecksPresenceCheck;
 import org.mapstruct.ap.internal.model.presence.JavaExpressionPresenceCheck;
 import org.mapstruct.ap.internal.model.presence.NullPresenceCheck;
+import org.mapstruct.ap.internal.model.presence.OptionalPresenceCheck;
 import org.mapstruct.ap.internal.model.presence.SuffixPresenceCheck;
 import org.mapstruct.ap.internal.model.source.DelegatingOptions;
 import org.mapstruct.ap.internal.model.source.MappingControl;
+import org.mapstruct.ap.internal.model.source.MappingMethodOptions;
+import org.mapstruct.ap.internal.model.source.MappingMethodUtils;
 import org.mapstruct.ap.internal.model.source.MappingOptions;
 import org.mapstruct.ap.internal.model.source.Method;
 import org.mapstruct.ap.internal.model.source.SelectionParameters;
@@ -49,6 +57,7 @@ import org.mapstruct.ap.internal.util.NativeTypes;
 import org.mapstruct.ap.internal.util.Strings;
 import org.mapstruct.ap.internal.util.accessor.Accessor;
 import org.mapstruct.ap.internal.util.accessor.AccessorType;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
 import org.mapstruct.ap.internal.util.accessor.ReadAccessor;
 
 import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
@@ -70,6 +79,7 @@ import static org.mapstruct.ap.internal.model.common.Assignment.AssignmentType.D
 public class PropertyMapping extends ModelElement {
 
     private final String name;
+    private final String sourcePropertyName;
     private final String sourceBeanName;
     private final String targetWriteAccessorName;
     private final ReadAccessor targetReadAccessorProvider;
@@ -85,6 +95,7 @@ public class PropertyMapping extends ModelElement {
         protected Accessor targetWriteAccessor;
         protected AccessorType targetWriteAccessorType;
         protected Type targetType;
+        protected Nullability targetNullability;
         protected BuilderType targetBuilderType;
         protected ReadAccessor targetReadAccessor;
         protected String targetPropertyName;
@@ -107,6 +118,7 @@ public class PropertyMapping extends ModelElement {
             this.targetReadAccessor = targetReadAccessor;
             this.targetWriteAccessor = targetWriteAccessor;
             this.targetType = ctx.getTypeFactory().getType( targetWriteAccessor.getAccessedType() );
+            this.targetNullability = targetWriteAccessor.getNullability();
             BuilderGem builder = method.getOptions().getBeanMapping().getBuilder();
             this.targetBuilderType = ctx.getTypeFactory().builderTypeFor( this.targetType, builder );
             this.targetWriteAccessorType = targetWriteAccessor.getAccessorType();
@@ -268,6 +280,33 @@ public class PropertyMapping extends ModelElement {
                 assignment = forge();
             }
 
+            // JSpecify: raise a hard compile error when a source that is not guaranteed @NonNull
+            // (either explicit @Nullable or unknown nullability outside a @NullMarked scope) is
+            // mapped to a @NonNull constructor parameter without a default value. Neither a null
+            // check (which would leave the variable null, violating the @NonNull contract) nor
+            // passing the value through is safe here — defaultValue / defaultExpression are the
+            // supported remedies.
+            // Skip when assignment resolution already failed: the user sees the primary
+            // "can't find mapping" error and a duplicate would only obscure the root cause.
+            if ( assignment != null
+                && targetWriteAccessorType == AccessorType.PARAMETER
+                && !hasDefaultValueOrDefaultExpression() ) {
+                Nullability sourceNullability = assignment.getSourceNullability();
+
+                Nullability targetWriteAccessorNullability = targetWriteAccessor.getNullability();
+                if ( sourceNullability.isNullable()
+                    && targetWriteAccessorNullability.isNonNullable()
+                        && targetWriteAccessorNullability.getCause() == Nullability.NullabilityCause.JSPECIFY ) {
+                    ctx.getMessager().printMessage(
+                        method.getExecutable(),
+                        positionHint,
+                        Message.PROPERTYMAPPING_NULLABLE_SOURCE_TO_NON_NULL_CONSTRUCTOR_PARAM,
+                        sourcePropertyName != null ? sourcePropertyName : targetPropertyName,
+                        targetPropertyName
+                    );
+                }
+            }
+
             Type sourceType = rightHandSide.getSourceType();
             if ( assignment != null ) {
                 ctx.getMessager().note( 2,  Message.PROPERTYMAPPING_SELECT_NOTE,  assignment );
@@ -286,8 +325,9 @@ public class PropertyMapping extends ModelElement {
             }
 
             return new PropertyMapping(
+                sourcePropertyName,
                 targetPropertyName,
-                rightHandSide.getSourceParameterName(),
+                sourceReference.getParameter().getOriginalName(),
                 targetWriteAccessor.getSimpleName(),
                 targetReadAccessor,
                 targetType,
@@ -308,7 +348,7 @@ public class PropertyMapping extends ModelElement {
             else if ( sourceType.isMapType() && targetType.isMapType() ) {
                 assignment = forgeMapMapping( sourceType, targetType, rightHandSide );
             }
-            else if ( sourceType.isMapType() && !targetType.isMapType()) {
+            else if ( sourceType.isMapType() && !targetType.isMapType() ) {
                 assignment = forgeMapping( sourceType, targetType.withoutBounds(), rightHandSide );
             }
             else if ( ( sourceType.isIterableType() && targetType.isStreamType() )
@@ -421,7 +461,7 @@ public class PropertyMapping extends ModelElement {
                 Assignment factory = ObjectFactoryMethodResolver
                     .getFactoryMethod( method, targetType, SelectionParameters.forSourceRHS( rightHandSide ), ctx );
 
-                if ( factory == null && targetBuilderType != null) {
+                if ( factory == null && targetBuilderType != null ) {
                     // If there is no dedicated factory method and the target has a builder we will try to use that
                     MethodReference builderFactoryMethod = ObjectFactoryMethodResolver.getBuilderFactoryMethod(
                         targetType,
@@ -442,32 +482,156 @@ public class PropertyMapping extends ModelElement {
                     }
 
                 }
+                boolean includeSourceNullCheck = !rhs.isSourceReferenceParameter();
+                if ( includeSourceNullCheck ) {
+                    // JSpecify: source @NonNull means no null check needed
+                    if ( !rhs.needsParameterNullCheck() && isSourceJSpecifyNonNull() ) {
+                        includeSourceNullCheck = false;
+                    }
+                }
+                if ( !includeSourceNullCheck ) {
+                    // solution for #834 introduced a local var and null check for nested properties always.
+                    // however, a local var is not needed if there's no need to check for null.
+                    rhs.setSourceLocalVarName( null );
+                }
+                reportErrorWhenSetToDefaultCannotConstructTarget( targetType, factory );
                 return new UpdateWrapper(
                     rhs,
                     method.getThrownTypes(),
                     factory,
                     isFieldAssignment(),
                     targetType,
-                    !rhs.isSourceReferenceParameter(),
+                    includeSourceNullCheck,
                     nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                    nvpms == SET_TO_DEFAULT
+                    nvpms == SET_TO_DEFAULT,
+                    hasTwoOrMoreSettersWithName()
                 );
             }
             else {
                 // If the property mapping has a default value assignment then we have to do a null value check
-                boolean includeSourceNullCheck = setterWrapperNeedsSourceNullCheck( rhs, targetType );
+                boolean includeSourceNullCheck = setterWrapperNeedsSourceNullCheck( rhs );
+                String targetVariableName = null;
+                Type returnType = null;
+                boolean needsResultNullCheck = false;
+                if ( this.targetWriteAccessor.getNullability().isNonNullable()
+                        && rhs.getSourceNullability().isNullable()
+                        && (!rhs.getType().isDirect() || !includeSourceNullCheck) ) {
+                    if ( this.targetWriteAccessor.getNullability().getCause()
+                            ==  Nullability.NullabilityCause.JSPECIFY ) {
+                        ctx.getMessager().note( 2,
+                                Message.PROPERTYMAPPING_JSPECIFY_ADD_NULL_CHECK,
+                                targetPropertyName,
+                                rhs.getSourceNullability().getState(),
+                                targetWriteAccessor.getNullability().getState()
+                        );
+                    }
+                    needsResultNullCheck = true;
+                    targetVariableName = rhs.getSourceLocalVarName();
+                    rhs.setSourceLocalVarName( null );
+                    if ( targetVariableName == null && !rhs.getType().isDirect() ) {
+                        targetVariableName = rhs.createUniqueVarName( targetPropertyName );
+                    }
+                    if ( targetVariableName != null ) {
+                        if ( rhs instanceof MethodReference ) {
+                            Type type = ((MethodReference) rhs).getReturnType();
+                            if ( !type.isTypeVar() ) {
+                                returnType = type;
+                            }
+                            else {
+                                returnType = getVariableType( targetType );
+                            }
+                        }
+                        else {
+                            returnType = rhs.getSourceType();
+                        }
+                    }
+                }
                 if ( !includeSourceNullCheck ) {
                     // solution for #834 introduced a local var and null check for nested properties always.
                     // however, a local var is not needed if there's no need to check for null.
                     rhs.setSourceLocalVarName( null );
                 }
+                reportErrorWhenSetToDefaultCannotConstructTarget( targetType, null );
                 return new SetterWrapper(
                     rhs,
                     method.getThrownTypes(),
                     isFieldAssignment(),
                     includeSourceNullCheck,
                     includeSourceNullCheck && nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                    nvpms == SET_TO_DEFAULT );
+                    nvpms == SET_TO_DEFAULT,
+                    hasTwoOrMoreSettersWithName(),
+                    targetType,
+                    needsResultNullCheck,
+                    targetVariableName,
+                    returnType
+                );
+            }
+        }
+
+        private Type getVariableType(Type t) {
+            if ( !targetType.isPrimitive() ) {
+                return t;
+            }
+            String name = targetType.getName();
+            if ( "boolean".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Boolean.class );
+            }
+            if ( "byte".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Byte.class );
+            }
+            if ( "char".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Character.class );
+            }
+            if ( "double".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Double.class );
+            }
+            if ( "float".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Float.class );
+            }
+            if ( "int".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Integer.class );
+            }
+            if ( "long".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Long.class );
+            }
+            if ( "short".equals( name ) ) {
+                return ctx.getTypeFactory().getType( Short.class );
+            }
+            throw new IllegalArgumentException( "Unknown variable type: " + name );
+        }
+
+        /**
+         * For {@code NullValuePropertyMappingStrategy.SET_TO_DEFAULT} the target property is reset to a new
+         * default instance when the source is {@code null}. When that default instance is constructed via a
+         * parameterless constructor ({@code new Target()}) and the target type does not provide one, MapStruct
+         * would generate uncompilable code such as {@code target.setLocalDate( new LocalDate() )}. Report a
+         * compilation error in that case instead.
+         *
+         * @param targetType the type of the target property
+         * @param factory the factory used to construct the default instance, or {@code null} if none is used
+         */
+        private void reportErrorWhenSetToDefaultCannotConstructTarget(Type targetType, Assignment factory) {
+            if ( nvpms != SET_TO_DEFAULT || factory != null ) {
+                // the default instance is either not created or created through a factory / builder method
+                return;
+            }
+
+            Type typeToConstruct = targetType.isOptionalType() ? targetType.getOptionalBaseType() : targetType;
+            if ( typeToConstruct.getImplementationType() != null
+                || typeToConstruct.isArrayType()
+                || typeToConstruct.isOptionalType()
+                || typeToConstruct.getSensibleDefault() != null ) {
+                // these are initialized without invoking a parameterless constructor on the target type
+                return;
+            }
+
+            if ( !typeToConstruct.hasAccessibleParameterlessConstructor() ) {
+                ctx.getMessager().printMessage(
+                    method.getExecutable(),
+                    positionHint,
+                    Message.PROPERTYMAPPING_NO_ACCESSIBLE_PARAMETERLESS_CONSTRUCTOR,
+                    typeToConstruct.describe()
+                );
             }
         }
 
@@ -475,20 +639,26 @@ public class PropertyMapping extends ModelElement {
          * Checks whether the setter wrapper should include a null / presence check or not
          *
          * @param rhs the source right hand side
-         * @param targetType the target type
-         *
          * @return whether to include a null / presence check or not
          */
-        private boolean setterWrapperNeedsSourceNullCheck(Assignment rhs, Type targetType) {
+        private boolean setterWrapperNeedsSourceNullCheck(Assignment rhs) {
             if ( rhs.getSourceType().isPrimitive() && rhs.getSourcePresenceCheckerReference() == null ) {
                 // If the source type is primitive or it doesn't have a presence checker then
                 // we shouldn't do a null check
                 return false;
             }
 
-            if ( nvcs == ALWAYS ) {
-                // NullValueCheckStrategy is ALWAYS -> do a null check
+            if ( rhs.needsParameterNullCheck() ) {
                 return true;
+            }
+
+            // JSpecify: source @NonNull means the value is guaranteed non-null, skip all checks
+            if ( isSourceJSpecifyNonNull() ) {
+                ctx.getMessager().note( 2,
+                    Message.PROPERTYMAPPING_JSPECIFY_SKIP_NULL_CHECK_NON_NULL_SOURCE,
+                    targetPropertyName
+                );
+                return false;
             }
 
             if ( rhs.getSourcePresenceCheckerReference() != null ) {
@@ -501,22 +671,29 @@ public class PropertyMapping extends ModelElement {
                 return true;
             }
 
-            if ( rhs.getType().isConverted() ) {
-                // A type conversion is applied, so a null check is required
-                return true;
-            }
-
-            if ( rhs.getType().isDirect() && targetType.isPrimitive() ) {
-                // If the type is direct and the target type is primitive (i.e. we are unboxing) then check is needed
-                return true;
-            }
-
             if ( hasDefaultValueOrDefaultExpression() ) {
                 // If there is default value defined then a check is needed
                 return true;
             }
 
+            if ( nvcs == ALWAYS ) {
+                // NullValueCheckStrategy is ALWAYS -> do a null check
+                return true;
+            }
+
             return false;
+        }
+
+        /**
+         * The nullability of the source property decides whether the source can be {@code null}.
+         * The nullability of an assignment (e.g. a mapping method) only describes its result.
+         *
+         * @return {@code true} if the source property is non-null according to JSpecify
+         */
+        private boolean isSourceJSpecifyNonNull() {
+            Nullability sourceNullability = rightHandSide.getSourceNullability();
+            return sourceNullability.isNonNullable()
+                && sourceNullability.getCause() == Nullability.NullabilityCause.JSPECIFY;
         }
 
         private boolean hasDefaultValueOrDefaultExpression() {
@@ -529,7 +706,13 @@ public class PropertyMapping extends ModelElement {
 
             String adderIteratorName = sourcePropertyName == null ? targetPropertyName : sourcePropertyName;
             if ( result.getSourceType().isIterableType() ) {
-                result = new AdderWrapper( result, method.getThrownTypes(), isFieldAssignment(), adderIteratorName );
+                result = new AdderWrapper(
+                    result,
+                    method.getThrownTypes(),
+                    isFieldAssignment(),
+                    adderIteratorName,
+                    targetWriteAccessor.getNullability().isNullable()
+                );
             }
             else if ( result.getSourceType().isStreamType() ) {
                 result = new StreamAdderWrapper(
@@ -543,10 +726,34 @@ public class PropertyMapping extends ModelElement {
                     isFieldAssignment(),
                     true,
                     nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                    nvpms == SET_TO_DEFAULT
+                    nvpms == SET_TO_DEFAULT,
+                    hasTwoOrMoreSettersWithName(),
+                    targetType,
+                    false,
+                    null,
+                    null
                 );
             }
             return result;
+        }
+
+        private boolean hasTwoOrMoreSettersWithName() {
+            Element enclosingClass = this.targetWriteAccessor.getElement().getEnclosingElement();
+            if ( enclosingClass == null || !( ElementKind.CLASS.equals( enclosingClass.getKind() )
+                    || ElementKind.INTERFACE.equals( enclosingClass.getKind() ) ) ) {
+                return false;
+            }
+            String simpleWriteAccessorName = this.targetWriteAccessor.getSimpleName();
+            boolean firstMatchFound = false;
+            for ( Accessor setter : ctx.getTypeFactory().getType( enclosingClass.asType() ).getSetters() ) {
+                if ( setter.getSimpleName().equals( simpleWriteAccessorName ) ) {
+                    if ( firstMatchFound ) {
+                        return true;
+                    }
+                    firstMatchFound = true;
+                }
+            }
+            return false;
         }
 
         private Assignment assignToCollection(Type targetType, AccessorType targetAccessorType,
@@ -589,7 +796,8 @@ public class PropertyMapping extends ModelElement {
                     sourceParam.getName(),
                     sourceParam.getType(),
                     existingVariableNames,
-                    sourceReference.toString()
+                    sourceReference.toString(),
+                    sourceParam.getNullability()
                 );
                 sourceRHS.setSourcePresenceCheckerReference( getSourcePresenceCheckerRef(
                     sourceReference,
@@ -599,14 +807,16 @@ public class PropertyMapping extends ModelElement {
             }
             // simple property
             else if ( !sourceReference.isNested() ) {
-                String sourceRef = sourceParam.getName() + "." + propertyEntry.getReadAccessor().getReadValueSource();
+                ReadAccessor readAccessor = propertyEntry.getReadAccessor();
+                String sourceRef = sourceParam.getName() + "." + readAccessor.getReadValueSource();
                 SourceRHS sourceRHS = new SourceRHS(
                     sourceParam.getName(),
                     sourceRef,
                     null,
                     propertyEntry.getType(),
                     existingVariableNames,
-                    sourceReference.toString()
+                    sourceReference.toString(),
+                    readAccessor.getNullability()
                 );
                 sourceRHS.setSourcePresenceCheckerReference( getSourcePresenceCheckerRef(
                     sourceReference,
@@ -627,9 +837,10 @@ public class PropertyMapping extends ModelElement {
                 // forge a method from the parameter type to the last entry type.
                 String forgedName = Strings.joinAndCamelize( sourceReference.getElementNames() );
                 forgedName = Strings.getSafeVariableName( forgedName, ctx.getReservedNames() );
-                Type sourceParameterType = sourceReference.getParameter().getType();
-                ForgedMethod methodRef = forParameterMapping( forgedName, sourceParameterType, sourceType, method );
-
+                Parameter sourceParameter = sourceReference.getParameter();
+                ForgedMethod methodRef = forParameterMapping( forgedName,
+                        TypeInstance.of( sourceParameter.getType(), sourceParam.getNullability() ),
+                        TypeInstance.of( sourceType, sourceReference.getResultingNullability() ), method );
                 NestedPropertyMappingMethod.Builder builder = new NestedPropertyMappingMethod.Builder();
                 NestedPropertyMappingMethod nestedPropertyMapping = builder
                     .method( methodRef )
@@ -650,7 +861,8 @@ public class PropertyMapping extends ModelElement {
                                                      null,
                                                      sourceType,
                                                      existingVariableNames,
-                                                     sourceReference.toString()
+                                                     sourceReference.toString(),
+                                                     nestedPropertyMapping.getReturnTypeNullability()
                 );
                 sourceRhs.setSourcePresenceCheckerReference( getSourcePresenceCheckerRef(
                     sourceReference,
@@ -700,15 +912,26 @@ public class PropertyMapping extends ModelElement {
 
                     String variableName = sourceParam.getName() + "."
                         + propertyEntry.getReadAccessor().getReadValueSource();
-                    for (int i = 1; i < sourceReference.getPropertyEntries().size(); i++) {
+                    Type variableType = propertyEntry.getType();
+                    for ( int i = 1; i < sourceReference.getPropertyEntries().size(); i++ ) {
                         PropertyEntry entry = sourceReference.getPropertyEntries().get( i );
-                        if (entry.getPresenceChecker() != null && entry.getReadAccessor() != null) {
-                            presenceChecks.add( new NullPresenceCheck( variableName ) );
+                        if ( entry.getPresenceChecker() != null && entry.getReadAccessor() != null ) {
+                            if ( variableType.isOptionalType() ) {
+                                presenceChecks.add( new OptionalPresenceCheck(
+                                    variableName,
+                                    ctx.getVersionInformation()
+                                ) );
+                                variableName = variableName + ".get()";
+                            }
+                            else {
+                                presenceChecks.add( new NullPresenceCheck( variableName ) );
+                            }
                             presenceChecks.add( new SuffixPresenceCheck(
                                 variableName,
                                 entry.getPresenceChecker().getPresenceCheckSuffix()
                             ) );
                             variableName = variableName + "." + entry.getReadAccessor().getSimpleName() + "()";
+                            variableType = entry.getType();
                         }
                         else {
                             break;
@@ -740,11 +963,15 @@ public class PropertyMapping extends ModelElement {
 
         private Assignment forgeWithElementMapping(Type sourceType, Type targetType, SourceRHS source,
             ContainerMappingMethodBuilder<?, ? extends ContainerMappingMethod> builder) {
-
+            sourceType = sourceType.replaceSuperBoundWith( targetType, ctx.getTypeFactory().getType( Object.class ) );
             targetType = targetType.withoutBounds();
-            ForgedMethod methodRef = prepareForgedMethod( sourceType, targetType, source, "[]" );
+            ForgedMethod methodRef = prepareForgedMethod( sourceType, targetType,
+                    targetWriteAccessor.getNullability(), source, "[]",
+                    mappingMethodOptions -> mappingMethodOptions.getIterableMapping()
+                            .getNullValueMappingStrategy()
+                            .isReturnDefault() );
 
-            ContainerMappingMethod iterableMappingMethod = builder
+            Supplier<MappingMethod> mappingMethodCreator = () -> builder
                 .mappingContext( ctx )
                 .method( methodRef )
                 .selectionParameters( selectionParameters )
@@ -752,30 +979,38 @@ public class PropertyMapping extends ModelElement {
                 .positionHint( positionHint )
                 .build();
 
-            return createForgedAssignment( source, methodRef, iterableMappingMethod );
+            return getOrCreateForgedAssignment( source, methodRef, mappingMethodCreator );
         }
 
-        private ForgedMethod prepareForgedMethod(Type sourceType, Type targetType, SourceRHS source, String suffix) {
+        private ForgedMethod prepareForgedMethod(Type sourceType, Type targetType, Nullability targetNullability,
+                                                 SourceRHS source, String suffix,
+                                                 Predicate<MappingMethodOptions> returnDefaultValue) {
             String name = getName( sourceType, targetType );
             name = Strings.getSafeVariableName( name, ctx.getReservedNames() );
 
             // copy mapper configuration from the source method, its the same mapper
             ForgedMethodHistory forgedMethodHistory = getForgedMethodHistory( source, suffix );
-            return forElementMapping( name, sourceType, targetType, method, forgedMethodHistory, forgedNamedBased );
+            return forElementMapping( name,
+                    TypeInstance.of( sourceType, source.getSourceNullability() ),
+                    TypeInstance.of( targetType, targetNullability ),
+                    method, forgedMethodHistory, forgedNamedBased, returnDefaultValue );
         }
 
         private Assignment forgeMapMapping(Type sourceType, Type targetType, SourceRHS source) {
 
             targetType = targetType.withoutBounds();
-            ForgedMethod methodRef = prepareForgedMethod( sourceType, targetType, source, "{}" );
+            ForgedMethod methodRef = prepareForgedMethod( sourceType, targetType, targetWriteAccessor.getNullability(),
+                    source, "{}",
+                    mappingMethodOptions -> mappingMethodOptions.getMapMapping()
+                            .getNullValueMappingStrategy().isReturnDefault() );
 
             MapMappingMethod.Builder builder = new MapMappingMethod.Builder();
-            MapMappingMethod mapMappingMethod = builder
+            Supplier<MappingMethod> mapMappingMethodCreator = () -> builder
                 .mappingContext( ctx )
                 .method( methodRef )
                 .build();
 
-            return createForgedAssignment( source, methodRef, mapMappingMethod );
+            return getOrCreateForgedAssignment( source, methodRef, mapMappingMethodCreator );
         }
 
         private Assignment forgeMapping(SourceRHS sourceRHS) {
@@ -805,28 +1040,39 @@ public class PropertyMapping extends ModelElement {
 
             List<Parameter> parameters = new ArrayList<>( method.getContextParameters() );
             Type returnType;
+            Nullability returnTypeNullability;
             // there's only one case for forging a method with mapping options: nested target properties.
             // They should forge an update method only if we set the forceUpdateMethod. This is set to true,
             // because we are forging a Mapping for a method with multiple source parameters.
             // If the target type is enum, then we can't create an update method
             if ( !targetType.isEnumType() && ( method.isUpdateMethod() || forceUpdateMethod )
-                && targetWriteAccessorType != AccessorType.ADDER) {
-                parameters.add( Parameter.forForgedMappingTarget( targetType ) );
+                && targetWriteAccessorType != AccessorType.ADDER ) {
+                parameters.add( Parameter.forForgedMappingTarget( targetType, targetNullability ) );
                 returnType = ctx.getTypeFactory().createVoidType();
+                returnTypeNullability = Nullability.voidNullability();
             }
             else {
                 returnType = targetType;
+                // No default value will be generated here. So it is the source nullability
+                returnTypeNullability = sourceRHS.getSourceNullability();
             }
+            Predicate<MappingMethodOptions> returnDefaultValue =
+                    MappingMethodUtils.isEnumMapping( sourceType, returnType ) ?
+                            // EnumMapping is unsupported for now, the logic currently lives in ValueMappingMethod
+                            d -> false
+                            : mappingMethodOptions -> mappingMethodOptions.getBeanMapping()
+                                .getNullValueMappingStrategy().isReturnDefault();
             ForgedMethod forgedMethod = forPropertyMapping( name,
-                sourceType,
-                returnType,
+                TypeInstance.of( sourceType, sourceRHS.getSourceNullability() ),
+                TypeInstance.of( returnType, returnTypeNullability ),
                 parameters,
                 method,
                 getForgedMethodHistory( sourceRHS ),
                 forgeMethodWithMappingReferences,
-                forgedNamedBased
+                forgedNamedBased,
+                returnDefaultValue
             );
-            return createForgedAssignment( sourceRHS, targetBuilderType, forgedMethod );
+            return createForgedAssignment( sourceRHS, forgedMethod );
         }
 
         private ForgedMethodHistory getForgedMethodHistory(SourceRHS sourceRHS) {
@@ -940,7 +1186,8 @@ public class PropertyMapping extends ModelElement {
                     targetType,
                     formattingParameters,
                     criteria,
-                    new SourceRHS( constantExpression, sourceType, existingVariableNames, sourceErrorMessagePart ),
+                    new SourceRHS( constantExpression, sourceType, existingVariableNames, sourceErrorMessagePart,
+                            Nullability.hardcodedNullability( Nullability.NullabilityState.NON_NULL ) ),
                     positionHint,
                     () -> null
                 );
@@ -974,6 +1221,7 @@ public class PropertyMapping extends ModelElement {
                             factoryMethod,
                             isFieldAssignment(),
                             targetType,
+                            false,
                             false,
                             false,
                             false );
@@ -1032,7 +1280,8 @@ public class PropertyMapping extends ModelElement {
             String enumExpression = constantExpression.substring( 1, constantExpression.length() - 1 );
             if ( targetType.getEnumConstants().contains( enumExpression ) ) {
                 String sourceErrorMessagePart = "constant '" + constantExpression + "'";
-                assignment = new SourceRHS( enumExpression, targetType, existingVariableNames, sourceErrorMessagePart );
+                assignment = new SourceRHS( enumExpression, targetType, existingVariableNames, sourceErrorMessagePart,
+                        Nullability.hardcodedNullability( Nullability.NullabilityState.NON_NULL ) );
                 assignment = new EnumConstantWrapper( assignment, targetType );
             }
             else {
@@ -1064,7 +1313,10 @@ public class PropertyMapping extends ModelElement {
         }
 
         public PropertyMapping build() {
-            Assignment assignment = new SourceRHS( javaExpression, null, existingVariableNames, "" );
+            Assignment assignment = new SourceRHS( javaExpression, null, existingVariableNames, "",
+                    // Todo maybe there is a better way to determine the nullability of an java expression.
+                    //  For now we will always accept javaExpressions. That way we assume they are NonNull
+                    Nullability.hardcodedNullability( Nullability.NullabilityState.NON_NULL ) );
 
             if ( targetWriteAccessor.getAccessorType() == AccessorType.SETTER  ||
                             targetWriteAccessor.getAccessorType().isFieldAssignment() ) {
@@ -1099,16 +1351,17 @@ public class PropertyMapping extends ModelElement {
         ReadAccessor targetReadAccessorProvider,
         Type targetType, Assignment propertyAssignment,
         Set<String> dependsOn, Assignment defaultValueAssignment, boolean constructorMapping) {
-        this( name, null, targetWriteAccessorName, targetReadAccessorProvider,
+        this( name, null, null, targetWriteAccessorName, targetReadAccessorProvider,
             targetType, propertyAssignment, dependsOn, defaultValueAssignment,
             constructorMapping
         );
     }
 
-    private PropertyMapping(String name, String sourceBeanName, String targetWriteAccessorName,
-        ReadAccessor targetReadAccessorProvider, Type targetType,
-        Assignment assignment,
-        Set<String> dependsOn, Assignment defaultValueAssignment, boolean constructorMapping) {
+    private PropertyMapping(String sourcePropertyName, String name, String sourceBeanName,
+                            String targetWriteAccessorName, ReadAccessor targetReadAccessorProvider, Type targetType,
+                            Assignment assignment,
+                            Set<String> dependsOn, Assignment defaultValueAssignment, boolean constructorMapping) {
+        this.sourcePropertyName = sourcePropertyName;
         this.name = name;
         this.sourceBeanName = sourceBeanName;
         this.targetWriteAccessorName = targetWriteAccessorName;
@@ -1126,6 +1379,10 @@ public class PropertyMapping extends ModelElement {
      */
     public String getName() {
         return name;
+    }
+
+    public String getSourcePropertyName() {
+        return sourcePropertyName;
     }
 
     public String getSourceBeanName() {

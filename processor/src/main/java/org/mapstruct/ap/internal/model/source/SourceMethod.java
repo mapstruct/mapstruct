@@ -15,7 +15,6 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 
-import org.mapstruct.ap.internal.gem.ConditionGem;
 import org.mapstruct.ap.internal.gem.ObjectFactoryGem;
 import org.mapstruct.ap.internal.model.common.Accessibility;
 import org.mapstruct.ap.internal.model.common.Parameter;
@@ -24,6 +23,7 @@ import org.mapstruct.ap.internal.model.common.TypeFactory;
 import org.mapstruct.ap.internal.util.Executables;
 import org.mapstruct.ap.internal.util.Strings;
 import org.mapstruct.ap.internal.util.TypeUtils;
+import org.mapstruct.ap.internal.util.accessor.Nullability;
 
 import static org.mapstruct.ap.internal.model.source.MappingMethodUtils.isEnumMapping;
 import static org.mapstruct.ap.internal.util.Collections.first;
@@ -47,13 +47,14 @@ public class SourceMethod implements Method {
     private final List<Parameter> parameters;
     private final Parameter mappingTargetParameter;
     private final Parameter targetTypeParameter;
+    private final Parameter sourcePropertyNameParameter;
     private final Parameter targetPropertyNameParameter;
     private final boolean isObjectFactory;
-    private final boolean isPresenceCheck;
     private final Type returnType;
     private final Accessibility accessibility;
     private final List<Type> exceptionTypes;
     private final MappingMethodOptions mappingMethodOptions;
+    private final ConditionMethodOptions conditionMethodOptions;
     private final List<SourceMethod> prototypeMethods;
     private final Type mapperToImplement;
 
@@ -67,13 +68,20 @@ public class SourceMethod implements Method {
     private List<SourceMethod> applicablePrototypeMethods;
     private List<SourceMethod> applicableReversePrototypeMethods;
 
-    private Boolean isValueMapping;
-    private Boolean isIterableMapping;
-    private Boolean isMapMapping;
-    private Boolean isStreamMapping;
+    private final MappingType mappingType;
     private final boolean hasObjectFactoryAnnotation;
 
     private final boolean verboseLogging;
+    private final Nullability nullability;
+
+    private enum MappingType {
+        ITERABLE_MAPPING,
+        MAP_MAPPING,
+        VALUE_MAPPING,
+        REMOVED_ENUM_MAPPING,
+        STREAM_MAPPING,
+        BEAN_MAPPING
+    }
 
     public static class Builder {
 
@@ -94,8 +102,10 @@ public class SourceMethod implements Method {
         private List<ValueMappingOptions> valueMappings;
         private EnumMappingOptions enumMappingOptions;
         private ParameterProvidedMethods contextProvidedMethods;
+        private Set<ConditionOptions> conditionOptions;
         private List<Type> typeParameters;
         private Set<SubclassMappingOptions> subclassMappings;
+        private Nullability nullability = null;
 
         private boolean verboseLogging;
         private SubclassValidator subclassValidator;
@@ -185,7 +195,7 @@ public class SourceMethod implements Method {
             return this;
         }
 
-        public Builder setDefininingType(Type definingType) {
+        public Builder setDefiningType(Type definingType) {
             this.definingType = definingType;
             return this;
         }
@@ -195,13 +205,22 @@ public class SourceMethod implements Method {
             return this;
         }
 
+        public Builder setConditionOptions(Set<ConditionOptions> conditionOptions) {
+            this.conditionOptions = conditionOptions;
+            return this;
+        }
+
         public Builder setVerboseLogging(boolean verboseLogging) {
             this.verboseLogging = verboseLogging;
             return this;
         }
 
-        public SourceMethod build() {
+        public Builder setNullability(Nullability nullability) {
+            this.nullability = nullability;
+            return this;
+        }
 
+        public SourceMethod build() {
             if ( mappings == null ) {
                 mappings = Collections.emptySet();
             }
@@ -222,17 +241,22 @@ public class SourceMethod implements Method {
                 subclassValidator
             );
 
+            ConditionMethodOptions conditionMethodOptions =
+                conditionOptions != null ? new ConditionMethodOptions( conditionOptions ) :
+                    ConditionMethodOptions.empty();
+
             this.typeParameters = this.executable.getTypeParameters()
                 .stream()
                 .map( Element::asType )
                 .map( typeFactory::getType )
                 .collect( Collectors.toList() );
 
-            return new SourceMethod( this, mappingMethodOptions );
+            return new SourceMethod( this, mappingMethodOptions, conditionMethodOptions );
         }
     }
 
-    private SourceMethod(Builder builder, MappingMethodOptions mappingMethodOptions) {
+    private SourceMethod(Builder builder, MappingMethodOptions mappingMethodOptions,
+                         ConditionMethodOptions conditionMethodOptions) {
         this.declaringMapper = builder.declaringMapper;
         this.executable = builder.executable;
         this.parameters = builder.parameters;
@@ -241,6 +265,7 @@ public class SourceMethod implements Method {
         this.accessibility = Accessibility.fromModifiers( builder.executable.getModifiers() );
 
         this.mappingMethodOptions = mappingMethodOptions;
+        this.conditionMethodOptions = conditionMethodOptions;
 
         this.sourceParameters = Parameter.getSourceParameters( parameters );
         this.contextParameters = Parameter.getContextParameters( parameters );
@@ -249,10 +274,10 @@ public class SourceMethod implements Method {
 
         this.mappingTargetParameter = Parameter.getMappingTargetParameter( parameters );
         this.targetTypeParameter = Parameter.getTargetTypeParameter( parameters );
+        this.sourcePropertyNameParameter = Parameter.getSourcePropertyNameParameter( parameters );
         this.targetPropertyNameParameter = Parameter.getTargetPropertyNameParameter( parameters );
         this.hasObjectFactoryAnnotation = ObjectFactoryGem.instanceOn( executable ) != null;
         this.isObjectFactory = determineIfIsObjectFactory();
-        this.isPresenceCheck = determineIfIsPresenceCheck();
 
         this.typeUtils = builder.typeUtils;
         this.typeFactory = builder.typeFactory;
@@ -260,28 +285,71 @@ public class SourceMethod implements Method {
         this.mapperToImplement = builder.definingType;
 
         this.verboseLogging = builder.verboseLogging;
+        this.mappingType = getMappingType();
+        this.nullability = getNullability( builder.nullability );
+    }
+
+    private MappingType getMappingType() {
+        if ( getSourceParameters().size() != 1 ) {
+            return  MappingType.BEAN_MAPPING;
+        }
+        Type mappingSourceType = getMappingSourceType();
+        Type resultType = getResultType();
+        if ( mappingSourceType.isIterableType() && resultType.isIterableType() ) {
+            return MappingType.ITERABLE_MAPPING;
+        }
+        if ( mappingSourceType.isMapType() && resultType.isMapType() ) {
+            return MappingType.MAP_MAPPING;
+        }
+        if ( isEnumMapping( this ) ) {
+            return mappingMethodOptions.getMappings().isEmpty() ?
+                    MappingType.VALUE_MAPPING :  MappingType.REMOVED_ENUM_MAPPING;
+        }
+        if ( mappingSourceType.isIterableType() && resultType.isStreamType()
+                || mappingSourceType.isStreamType() && resultType.isIterableType()
+                || mappingSourceType.isStreamType() && resultType.isStreamType() ) {
+            return MappingType.STREAM_MAPPING;
+        }
+        return MappingType.BEAN_MAPPING;
+    }
+
+    private Nullability getNullability(Nullability byType) {
+        if ( !overridesMethod() ) {
+            return byType;
+        }
+        boolean isReturnDefault;
+        switch ( mappingType ) {
+            case ITERABLE_MAPPING:
+            case STREAM_MAPPING:
+                isReturnDefault = mappingMethodOptions.getIterableMapping().getNullValueMappingStrategy()
+                        .isReturnDefault();
+                break;
+            case MAP_MAPPING:
+                isReturnDefault =  mappingMethodOptions.getMapMapping().getNullValueMappingStrategy().isReturnDefault();
+                break;
+            case VALUE_MAPPING:
+                // Todo returnDefault is possible, but we need to determin it here.
+                //  Currently the logic lives in org.mapstruct.ap.internal.model.ValueMappingMethod.Builder
+                isReturnDefault = false;
+                break;
+            case BEAN_MAPPING:
+                isReturnDefault = mappingMethodOptions.getBeanMapping().getNullValueMappingStrategy().isReturnDefault();
+                break;
+            default:
+                isReturnDefault = false;
+                break;
+        }
+        return byType.withIsReturnDefault( isReturnDefault );
     }
 
     private boolean determineIfIsObjectFactory() {
         boolean hasNoSourceParameters = getSourceParameters().isEmpty();
         boolean hasNoMappingTargetParam = getMappingTargetParameter() == null;
+        boolean hasNoSourcePropertyNameParam = getSourcePropertyNameParameter() == null;
         boolean hasNoTargetPropertyNameParam = getTargetPropertyNameParameter() == null;
         return !isLifecycleCallbackMethod() && !returnType.isVoid()
-            && hasNoMappingTargetParam && hasNoTargetPropertyNameParam
+            && hasNoMappingTargetParam && hasNoSourcePropertyNameParam && hasNoTargetPropertyNameParam
             && ( hasObjectFactoryAnnotation || hasNoSourceParameters );
-    }
-
-    private boolean determineIfIsPresenceCheck() {
-        if ( returnType.isPrimitive() ) {
-            if ( !returnType.getName().equals( "boolean" ) ) {
-                return false;
-            }
-        }
-        else if ( !returnType.getFullyQualifiedName().equals( Boolean.class.getCanonicalName() ) ) {
-            return false;
-        }
-
-        return ConditionGem.instanceOn( executable ) != null;
     }
 
     @Override
@@ -340,6 +408,11 @@ public class SourceMethod implements Method {
     }
 
     @Override
+    public Nullability getResultNullability() {
+        return mappingTargetParameter != null ? mappingTargetParameter.getNullability() : nullability;
+    }
+
+    @Override
     public Type getReturnType() {
         return returnType;
     }
@@ -382,36 +455,24 @@ public class SourceMethod implements Method {
         return targetTypeParameter;
     }
 
+    public Parameter getSourcePropertyNameParameter() {
+        return sourcePropertyNameParameter;
+    }
+
     public Parameter getTargetPropertyNameParameter() {
         return targetPropertyNameParameter;
     }
 
     public boolean isIterableMapping() {
-        if ( isIterableMapping == null ) {
-            isIterableMapping = getSourceParameters().size() == 1
-                && getMappingSourceType().isIterableType()
-                && getResultType().isIterableType();
-        }
-        return isIterableMapping;
+        return mappingType == MappingType.ITERABLE_MAPPING;
     }
 
     public boolean isStreamMapping() {
-        if ( isStreamMapping == null ) {
-            isStreamMapping = getSourceParameters().size() == 1
-                && ( getMappingSourceType().isIterableType() && getResultType().isStreamType()
-                    || getMappingSourceType().isStreamType() && getResultType().isIterableType()
-                    || getMappingSourceType().isStreamType() && getResultType().isStreamType() );
-        }
-        return isStreamMapping;
+        return mappingType == MappingType.STREAM_MAPPING;
     }
 
     public boolean isMapMapping() {
-        if ( isMapMapping == null ) {
-            isMapMapping = getSourceParameters().size() == 1
-                && getMappingSourceType().isMapType()
-                && getResultType().isMapType();
-        }
-        return isMapMapping;
+        return mappingType == MappingType.MAP_MAPPING;
     }
 
     /**
@@ -431,11 +492,7 @@ public class SourceMethod implements Method {
      * @return whether (true) or not (false) to execute value mappings
      */
     public boolean isValueMapping() {
-
-        if ( isValueMapping == null ) {
-            isValueMapping = isEnumMapping( this ) && mappingMethodOptions.getMappings().isEmpty();
-        }
-        return isValueMapping;
+        return mappingType == MappingType.VALUE_MAPPING;
     }
 
     @Override
@@ -541,6 +598,11 @@ public class SourceMethod implements Method {
     }
 
     @Override
+    public ConditionMethodOptions getConditionOptions() {
+        return conditionMethodOptions;
+    }
+
+    @Override
     public boolean isStatic() {
         return executable.getModifiers().contains( Modifier.STATIC );
     }
@@ -558,11 +620,6 @@ public class SourceMethod implements Method {
     @Override
     public boolean isLifecycleCallbackMethod() {
         return Executables.isLifecycleCallbackMethod( getExecutable() );
-    }
-
-    @Override
-    public boolean isPresenceCheck() {
-        return isPresenceCheck;
     }
 
     public boolean isAfterMappingMethod() {
@@ -607,5 +664,10 @@ public class SourceMethod implements Method {
                 .collect( Collectors.joining( ", " ) );
             return getResultType().describe() + " " + mapper + getName() + "(" + sourceTypes + ")";
         }
+    }
+
+    @Override
+    public Nullability getReturnTypeNullability() {
+        return nullability;
     }
 }
