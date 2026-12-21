@@ -9,5 +9,15 @@
 <#import "../macro/CommonMacros.ftl" as lib>
 <@lib.sourceLocalVarAssignment/>
 <@lib.handleExceptions>
-  <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><@lib.handleAssignment/></@lib.handleWrite>;
+  <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if directAssignment><@wrapInCollectionInitializer/><#else><@lib.handleAssignment/></#if></@lib.handleWrite>;
 </@lib.handleExceptions>
+<#--
+  wraps the assignment in a collection initializer (new collection, or EnumSet.copyOf)
+-->
+<#macro wrapInCollectionInitializer><@compress single_line=true>
+    <#if enumSet>
+      EnumSet.copyOf( <@lib.handleAssignment/> )
+    <#else>
+      <@includeModel object=newInstance/>( <@lib.handleAssignment/> )
+    </#if>
+</@compress></#macro>
