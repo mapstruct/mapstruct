@@ -892,6 +892,7 @@ public class PropertyMapping extends ModelElement {
             PresenceCheck presenceCheck = PresenceCheckMethodResolver.getPresenceCheck(
                 method,
                 selectionParameters,
+                positionHint,
                 ctx
             );
             if ( presenceCheck != null ) {
