@@ -26,6 +26,16 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: ${{ matrix.java }}
+      - name: 'Cache Maven'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # The MapStruct artifacts are installed by the build itself
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/mapstruct/mapstruct*
+            ~/.m2/wrapper/dists
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-${{ runner.os }}-
       - name: 'Test'
         run: ./mvnw ${MAVEN_ARGS} -Djacoco.skip=${{ matrix.java != 21 }} install -DskipDistribution=${{ matrix.java != 21 }}
       - name: 'Generate coverage report'
@@ -55,6 +65,16 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: 21
+      - name: 'Cache Maven'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # The MapStruct artifacts are installed by the build itself
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/mapstruct/mapstruct*
+            ~/.m2/wrapper/dists
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-${{ runner.os }}-
       - name: 'Install Processor'
         run: ./mvnw ${MAVEN_ARGS} -DskipTests install -pl processor -am
       - name: 'Set up JDK ${{ matrix.java }} for running integration tests'
