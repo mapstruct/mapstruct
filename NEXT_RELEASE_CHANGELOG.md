@@ -8,6 +8,7 @@
 ### Bugs
 
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
+* Generic bounds ignored for wildcard source types with an explicit `@Mapping` (#2947)
 
 ### Documentation
 
