@@ -594,11 +594,20 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             Type sourceType = typeFactory.getType( subclassMappingOptions.getSource() );
             Type targetType = typeFactory.getType( subclassMappingOptions.getTarget() );
 
-            String sourceArgument = method.getSourceParameters()
-                    .stream().filter( parameter -> ctx.getTypeUtils().isAssignable(
-                            sourceType.getTypeMirror(), parameter.getType().getTypeMirror() ) )
-                    .findFirst().map( Parameter::getName ).orElseThrow(
-                            () -> new IllegalArgumentException( "No source parameter found." ) );
+            String sourceArgument = null;
+            List<Parameter> params = method.getSourceParameters();
+            for ( int i = params.size() - 1; i >= 0; i-- ) {
+                Parameter parameter = params.get( i );
+                if ( ctx.getTypeUtils().isAssignable(
+                        sourceType.getTypeMirror(), parameter.getType().getTypeMirror() ) ) {
+                    sourceArgument = parameter.getName();
+                    break;
+                }
+            }
+            if ( sourceArgument == null ) {
+                throw new IllegalStateException( "Method " + method + " has no source parameter for subclass type "
+                        + sourceType );
+            }
 
             SourceRHS rightHandSide = new SourceRHS(
                 "(" + sourceType.createReferenceName() + ") " + sourceArgument,
