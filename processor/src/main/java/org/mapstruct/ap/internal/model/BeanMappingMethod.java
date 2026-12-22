@@ -2376,7 +2376,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         List<PropertyMapping> mappings = constructorMapping ? constructorPropertyMappingsByParameter( parameter )
             : propertyMappingsByParameter( parameter );
         return mappings.stream()
-            .filter( mapping -> mapping.getDefaultValueAssignment() != null )
+            .filter( PropertyMapping::hasSourceParameterDefault )
             .collect( Collectors.toList() );
     }
 
@@ -2386,7 +2386,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
     }
 
     private boolean isDirectParameterDefault(PropertyMapping mapping) {
-        return mapping.getDefaultValueAssignment() != null && mapping.getAssignment().isSourceReferenceParameter()
+        return mapping.hasSourceParameterDefault() && mapping.getAssignment().isSourceReferenceParameter()
             && presenceChecksByParameter.get( mapping.getSourceBeanName() ) instanceof NullPresenceCheck;
     }
 

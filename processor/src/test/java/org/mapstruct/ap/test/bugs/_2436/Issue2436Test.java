@@ -8,6 +8,7 @@ package org.mapstruct.ap.test.bugs._2436;
 import java.util.Optional;
 
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.mapstruct.ap.test.bugs._2436.Issue2436UpdateMapper.TargetWithChild;
 import org.mapstruct.ap.testutil.IssueKey;
 import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
@@ -196,6 +197,35 @@ class Issue2436Test {
         Issue2436UpdateMapper.INSTANCE.update( null, target );
 
         assertThat( target.getProperty1() ).isEqualTo( "default1" );
+    }
+
+    @ProcessorTest
+    @WithClasses(Issue2436UpdateMapper.class)
+    void nullSourcePreservesChildAndAppliesNameDefault() {
+        TargetWithChild target = new TargetWithChild();
+        Target child = new Target();
+        child.setProperty1( "existing" );
+        target.setChild( child );
+
+        Issue2436UpdateMapper.INSTANCE.updateChildProperty( null, new Source2(), target );
+
+        assertThat( target.getChild() ).isSameAs( child );
+        assertThat( child.getProperty1() ).isEqualTo( "existing" );
+        assertThat( target.getName() ).isEqualTo( "default" );
+    }
+
+    @ProcessorTest
+    @WithClasses(Issue2436UpdateMapper.class)
+    void nullSourceMappedDirectlyPreservesChild() {
+        TargetWithChild target = new TargetWithChild();
+        Target child = new Target();
+        child.setProperty1( "existing" );
+        target.setChild( child );
+
+        Issue2436UpdateMapper.INSTANCE.updateChildParameter( null, target );
+
+        assertThat( target.getChild() ).isSameAs( child );
+        assertThat( child.getProperty1() ).isEqualTo( "existing" );
     }
 
     @ProcessorTest

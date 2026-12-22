@@ -32,4 +32,33 @@ public interface Issue2436UpdateMapper {
     @Mapping(target = "property2", source = "value")
     @Mapping(target = "property3", ignore = true)
     void updateParameter(String value, @MappingTarget Target target);
+
+    @Mapping(target = "child", source = "source.property1", defaultExpression = "java(new Target())")
+    @Mapping(target = "name", source = "source.property1", defaultValue = "default")
+    void updateChildProperty(Source1 source, Source2 other, @MappingTarget TargetWithChild target);
+
+    @Mapping(target = "child", source = "source", defaultExpression = "java(new Target())")
+    @Mapping(target = "name", ignore = true)
+    void updateChildParameter(Source1 source, @MappingTarget TargetWithChild target);
+
+    class TargetWithChild {
+        private Target child;
+        private String name;
+
+        public Target getChild() {
+            return child;
+        }
+
+        public void setChild(Target child) {
+            this.child = child;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+    }
 }
