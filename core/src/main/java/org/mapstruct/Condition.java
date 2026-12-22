@@ -24,7 +24,10 @@ import java.lang.annotation.Target;
  *         e.g. the value given by calling {@code getName()} for the name property of the source bean
  *         - only possible when using the {@link ConditionStrategy#PROPERTIES}
  *         </li>
- *         <li>The mapping source parameter</li>
+ *         <li>The mapping source parameter
+ *         - when using the {@link ConditionStrategy#PROPERTIES} only possible together with the value of the source
+ *         property
+ *         </li>
  *         <li>{@code @}{@link Context} parameter</li>
  *         <li>
  *             {@code @}{@link TargetPropertyName} parameter -
