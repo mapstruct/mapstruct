@@ -15,6 +15,7 @@
 * Generated code does not compile for `EnumSet` and `EnumMap` properties in update methods with `NullValuePropertyMappingStrategy#SET_TO_DEFAULT` (#3552)
 * Generated code does not compile when a mapping method returns a supertype of the wrapper of a primitive target, e.g. `Number` for `int` (#3432)
 * Generic bounds ignored for wildcard source types with an explicit `@Mapping` (#2947)
+* Internal error (`ClassCastException`) when a mapped bean declares an `equals` overload with a primitive or array parameter, such as `equals(int)` (#4182)
 
 ### Documentation
 

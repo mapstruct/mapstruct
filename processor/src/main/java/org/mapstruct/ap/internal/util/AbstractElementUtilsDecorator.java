@@ -231,11 +231,10 @@ public abstract class AbstractElementUtilsDecorator implements ElementUtils {
      * overridden version of it
      */
     private boolean isNotObjectEquals(ExecutableElement executable) {
-        if ( executable.getSimpleName().contentEquals( "equals" ) && executable.getParameters().size() == 1
-            && asTypeElement( executable.getParameters().get( 0 ).asType() ).getQualifiedName().contentEquals(
-            "java.lang.Object"
-        ) ) {
-            return false;
+        if ( executable.getSimpleName().contentEquals( "equals" ) && executable.getParameters().size() == 1 ) {
+            TypeMirror parameterType = executable.getParameters().get( 0 ).asType();
+            return parameterType.getKind() != TypeKind.DECLARED
+                || !asTypeElement( parameterType ).getQualifiedName().contentEquals( "java.lang.Object" );
         }
         return true;
     }
