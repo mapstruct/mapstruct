@@ -92,6 +92,24 @@ class WildcardTypeBoundsTest {
     }
 
     @ProcessorTest
+    @WithClasses( {
+        WildcardNestedInheritedOverloadMapper.class,
+        SourceContainerInherited.class,
+        OtherWildcard.class
+    } )
+    void mapsWithNestedInheritedWildcardUsingMostSpecificMethod() {
+        Source<OtherWildcardImpl> source = new Source<>();
+        source.setObject( new OtherWildcardImpl() );
+        source.getObject().setContents( "Test contents" );
+        SourceContainerInherited<OtherWildcardImpl> sourceContainer = new SourceContainerInherited<>();
+        sourceContainer.setContained( source );
+
+        Target target = WildcardNestedInheritedOverloadMapper.INSTANCE.map( sourceContainer );
+
+        assertThat( target.getObject() ).isEqualTo( "Test contents from other" );
+    }
+
+    @ProcessorTest
     @WithClasses( { ErroneousTypeVarExtendsMapper.class, WildcardImpl.class } )
     @ExpectedCompilationOutcome(
         value = CompilationResult.FAILED,
