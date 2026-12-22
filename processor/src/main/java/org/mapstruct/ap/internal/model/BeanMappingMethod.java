@@ -516,6 +516,10 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 // Without a check it is there is nothing to map to default. The method does not accept nullable input
                 mapNullToDefault = false;
             }
+            // Let the generated method apply defaults even when the nested source is null.
+            else if ( method instanceof ForgedMethod && hasDefaults( propertyMappings, presenceChecksByParameter ) ) {
+                mapNullToDefault = true;
+            }
             // JSpecify: a @NonNull return forces RETURN_DEFAULT to avoid generating `return null`.
             // The extra presence-check guard is bean-specific and required for correctness, not just an
             // optimization: the bean template only emits a `return null` (and the presence-check wrapping that
@@ -2364,20 +2368,49 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         return presenceChecksByParameter.get( parameter.getName() );
     }
 
-    /**
-     * Returns {@code true} if the presence check for the given parameter is a built-in
-     * null or optional presence check, as opposed to a custom
-     * {@link org.mapstruct.SourceParameterCondition} method. A custom condition can reject a non-null parameter
-     * for application-specific reasons, which must not be treated as a null source that triggers a default value.
-     * Used by the template to decide whether to generate a default value fallback
-     * in the else branch of the parameter presence check.
-     *
-     * @param parameter the source parameter
-     * @return {@code true} for built-in null/optional checks, {@code false} for custom condition methods
-     */
-    public boolean isBuiltInPresenceCheckByParameter(Parameter parameter) {
-        PresenceCheck check = getPresenceCheckByParameter( parameter );
+    private static boolean hasDefaults(List<PropertyMapping> mappings, Map<String, PresenceCheck> checks) {
+        return mappings.stream().anyMatch( mapping -> mapping.getSourceParameterDefaultAssignment() != null
+            && isBuiltInPresenceCheck( checks.get( mapping.getSourceBeanName() ) ) );
+    }
+
+    boolean hasDefaults() {
+        return hasDefaults( propertyMappings, presenceChecksByParameter );
+    }
+
+    private static boolean isBuiltInPresenceCheck(PresenceCheck check) {
+        // A custom condition can reject a non-null source. In that case, skip the mapping.
         return check instanceof NullPresenceCheck || check instanceof OptionalPresenceCheck;
+    }
+
+    public List<PropertyMapping> propertyMappingsWithDefaults(Parameter parameter, boolean constructorMapping) {
+        if ( !isBuiltInPresenceCheck( getPresenceCheckByParameter( parameter ) ) ) {
+            return Collections.emptyList();
+        }
+        List<PropertyMapping> mappings = constructorMapping ? constructorPropertyMappingsByParameter( parameter )
+            : propertyMappingsByParameter( parameter );
+        return mappings.stream()
+            .filter( mapping -> mapping.getSourceParameterDefaultAssignment() != null )
+            .collect( Collectors.toList() );
+    }
+
+    public boolean isSourceParameterChecked(PropertyMapping mapping) {
+        return isDirectParameterDefault( mapping )
+            && mapping.getAssignment().getSourcePresenceCheckerReference() == null;
+    }
+
+    private boolean isDirectParameterDefault(PropertyMapping mapping) {
+        return mapping.getDefaultValueAssignment() != null && mapping.getAssignment().isSourceReferenceParameter()
+            && presenceChecksByParameter.get( mapping.getSourceBeanName() ) instanceof NullPresenceCheck;
+    }
+
+    public List<PropertyMapping> getDefaultsBeforeReturn() {
+        // Apply direct mappings before the update returns, but leave other properties alone.
+        if ( !isExistingInstanceMapping() || getSourceParameters().size() != 1 ) {
+            return Collections.emptyList();
+        }
+        return propertyMappingsByParameter( getSourceParameters().get( 0 ) ).stream()
+            .filter( this::isDirectParameterDefault )
+            .collect( Collectors.toList() );
     }
 
     public List<Parameter> getSourceParametersNeedingPresenceCheck() {

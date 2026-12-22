@@ -12,6 +12,8 @@
                targetReadAccessorName=targetReadAccessorName
                targetWriteAccessorName=targetWriteAccessorName
                sourcePropertyName=sourcePropertyName
+               sourceParameterPresent=ext.sourceParameterPresent
+               checkNestedSource=needsNestedSourceCheck()
                targetPropertyName=name
                targetType=targetType
                defaultValueAssignment=defaultValueAssignment />

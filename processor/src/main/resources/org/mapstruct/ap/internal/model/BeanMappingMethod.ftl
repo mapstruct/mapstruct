@@ -28,6 +28,9 @@
     </#list>
     <#if !mapNullToDefault && !sourcePresenceChecks.empty>
     if ( <#list sourcePresenceChecks as sourcePresenceCheck><@includeModel object=sourcePresenceCheck.negate() /><#if sourcePresenceCheck_has_next> && </#if></#list> ) {
+        <#list defaultsBeforeReturn as propertyMapping>
+            <@renderDefaultAssignment propertyMapping=propertyMapping/>
+        </#list>
         <#if returnType.name == "void">
             return;
         <#else>
@@ -66,14 +69,11 @@
 
                         </#if>
                         <#list constructorPropertyMappingsByParameter(sourceParam) as propertyMapping>
-                            <@includeModel object=propertyMapping existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>
+                            <@includeModel object=propertyMapping existingInstanceMapping=existingInstanceMapping
+                                sourceParameterPresent=isSourceParameterChecked(propertyMapping)/>
                         </#list>
                         }
-                        <#if isBuiltInPresenceCheckByParameter(sourceParam)>
-                            <@renderDefaultValueFallback
-                                propertyMappings=constructorPropertyMappingsByParameter(sourceParam)
-                                existingInstanceMapping=existingInstanceMapping/>
-                        </#if>
+                        <@renderDefaults sourceParam=sourceParam constructorMapping=true/>
                     </#if>
                 </#list>
                 <#list sourceParametersNotNeedingPresenceCheck as sourceParam>
@@ -95,15 +95,12 @@
 
                 </#if>
                 <#list constructorPropertyMappingsByParameter(sourceParameters[0]) as propertyMapping>
-                    <@includeModel object=propertyMapping existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>
+                    <@includeModel object=propertyMapping existingInstanceMapping=existingInstanceMapping
+                        sourceParameterPresent=isSourceParameterChecked(propertyMapping)/>
                 </#list>
                 <#if mapNullToDefault>
                     }
-                    <#if isBuiltInPresenceCheckByParameter(sourceParameters[0])>
-                        <@renderDefaultValueFallback
-                            propertyMappings=constructorPropertyMappingsByParameter(sourceParameters[0])
-                            existingInstanceMapping=existingInstanceMapping/>
-                    </#if>
+                    <@renderDefaults sourceParam=sourceParameters[0] constructorMapping=true/>
                 </#if>
             </#if>
             <#list constructorConstantMappings as constantMapping>
@@ -136,15 +133,11 @@
 
                     </#if>
                     <#list propertyMappingsByParameter(sourceParam) as propertyMapping>
-                        <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>
+                        <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping
+                            sourceParameterPresent=isSourceParameterChecked(propertyMapping)/>
                     </#list>
                 }
-                <#if !existingInstanceMapping && isBuiltInPresenceCheckByParameter(sourceParam)>
-                    <@renderDefaultValueFallback
-                        propertyMappings=propertyMappingsByParameter(sourceParam)
-                        targetBeanName=resultName
-                        existingInstanceMapping=existingInstanceMapping/>
-                </#if>
+                <@renderDefaults sourceParam=sourceParam/>
             </#if>
         </#list>
         <#list sourceParametersNotNeedingPresenceCheck as sourceParam>
@@ -162,14 +155,12 @@
 
         </#if>
         <#list propertyMappingsByParameter(sourceParameters[0]) as propertyMapping>
-            <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>
+            <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping
+                sourceParameterPresent=isSourceParameterChecked(propertyMapping)/>
         </#list>
         <#if mapNullToDefault>}</#if>
-        <#if mapNullToDefault && !existingInstanceMapping && isBuiltInPresenceCheckByParameter(sourceParameters[0])>
-            <@renderDefaultValueFallback
-                propertyMappings=propertyMappingsByParameter(sourceParameters[0])
-                targetBeanName=resultName
-                existingInstanceMapping=existingInstanceMapping/>
+        <#if mapNullToDefault>
+            <@renderDefaults sourceParam=sourceParameters[0]/>
         </#if>
     </#if>
     <#list constantMappings as constantMapping>
@@ -238,27 +229,23 @@
 <#--    </@compress>-->
 
 </#macro>
-<#macro renderDefaultValueFallback propertyMappings targetBeanName="" existingInstanceMapping=false>
-    <#local hasDefaultValueAssignment = false>
-    <#list propertyMappings as propertyMapping>
-        <#if propertyMapping.defaultValueAssignment??>
-            <#local hasDefaultValueAssignment = true>
-            <#break>
-        </#if>
-    </#list>
-    <#if hasDefaultValueAssignment>
+<#macro renderDefaults sourceParam constructorMapping=false>
+    <#local defaults = propertyMappingsWithDefaults(sourceParam, constructorMapping)>
+    <#if !defaults.empty>
         else {
-            <#list propertyMappings as propertyMapping>
-                <#if propertyMapping.defaultValueAssignment??>
-                    <@includeModel object=propertyMapping.defaultValueAssignment
-                        targetBeanName=targetBeanName
-                        existingInstanceMapping=existingInstanceMapping
-                        targetReadAccessorName=propertyMapping.targetReadAccessorName
-                        targetWriteAccessorName=propertyMapping.targetWriteAccessorName
-                        targetPropertyName=propertyMapping.name
-                        targetType=propertyMapping.targetType/>
-                </#if>
+            <#list defaults as propertyMapping>
+                <@renderDefaultAssignment propertyMapping=propertyMapping/>
             </#list>
         }
     </#if>
+</#macro>
+<#macro renderDefaultAssignment propertyMapping>
+    <@includeModel object=propertyMapping.sourceParameterDefaultAssignment
+        useNullSource=propertyMapping.mappingNestedDefaults
+        targetBeanName=propertyMapping.constructorMapping?then("", resultName)
+        existingInstanceMapping=existingInstanceMapping
+        targetReadAccessorName=propertyMapping.targetReadAccessorName
+        targetWriteAccessorName=propertyMapping.targetWriteAccessorName
+        targetPropertyName=propertyMapping.name
+        targetType=propertyMapping.targetType/>
 </#macro>

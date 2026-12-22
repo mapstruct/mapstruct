@@ -16,11 +16,14 @@
 <#-- @ftlvariable name="ext" type="java.util.Map" -->
 <#-- @ftlvariable name="ext.targetType" type="org.mapstruct.ap.internal.model.common.Type" -->
 <#macro handleSourceReferenceNullCheck>
-    <#if sourcePresenceCheckerReference??>
+    <#if (ext.useNullSource!false) || (ext.sourceParameterPresent!false)>
+        <#nested>
+    <#elseif sourcePresenceCheckerReference??>
         if ( <@includeModel object=sourcePresenceCheckerReference
                targetPropertyName=ext.targetPropertyName
                sourcePropertyName=ext.sourcePropertyName
                targetType=ext.targetType/> ) {
+            <@sourceLocalVarAssignment afterPresenceCheck=true/>
             <#nested>
         }
         <@elseDefaultAssignment/>
@@ -164,7 +167,11 @@
 Performs a standard assignment.
 -->
 <#macro handleAssignment>
+    <#if (ext.checkNestedSource!false) && !assignment.callingUpdateMethod>
+        ${sourceLocalVarName} == null ? ${ext.targetType.null} : <#t>
+    </#if>
     <@includeModel object=assignment
+               useNullSource=ext.useNullSource
                targetBeanName=ext.targetBeanName
                existingInstanceMapping=ext.existingInstanceMapping
                targetReadAccessorName=ext.targetReadAccessorName
@@ -205,7 +212,7 @@ Performs a default assignment with a default value.
 -->
 <#macro initTargetObject><@compress single_line=true>
     <#if factoryMethod??>
-        <@includeModel object=factoryMethod targetType=ext.targetType/>
+        <@includeModel object=factoryMethod targetType=ext.targetType useNullSource=ext.useNullSource/>
     <#else>
         <@constructTargetObject targetType=ext.targetType/>
     </#if>
@@ -244,8 +251,8 @@ Performs a default assignment with a default value.
            assignmentcall.
 -->
 <#-- @ftlvariable name="" type="org.mapstruct.ap.internal.model.common.Assignment" -->
-<#macro sourceLocalVarAssignment>
-    <#if sourceLocalVarName??>
+<#macro sourceLocalVarAssignment afterPresenceCheck=false>
+    <#if sourceLocalVarName?? && !(ext.useNullSource!false) && (ext.checkNestedSource!false) == afterPresenceCheck>
       <@includeModel object=sourceType/> ${sourceLocalVarName} = ${sourceReference};
     </#if>
 </#macro>

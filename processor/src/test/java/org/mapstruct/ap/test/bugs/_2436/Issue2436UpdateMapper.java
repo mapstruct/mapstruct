@@ -17,9 +17,19 @@ public interface Issue2436UpdateMapper {
 
     Issue2436UpdateMapper INSTANCE = Mappers.getMapper( Issue2436UpdateMapper.class );
 
-    @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
     @Mapping(target = "property1", source = "source1.property1", defaultValue = "default1")
     @Mapping(target = "property2", source = "source2.property2")
     @Mapping(target = "property3", ignore = true)
     void update(Source1 source1, Source2 source2, @MappingTarget Target target);
+
+    @BeanMapping(nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT)
+    @Mapping(target = "property1", source = "property1", defaultExpression = "java(\"default1\")")
+    @Mapping(target = "property2", ignore = true)
+    @Mapping(target = "property3", ignore = true)
+    void update(Source1 source1, @MappingTarget Target target);
+
+    @Mapping(target = "property1", source = "value", defaultValue = "default1")
+    @Mapping(target = "property2", source = "value")
+    @Mapping(target = "property3", ignore = true)
+    void updateParameter(String value, @MappingTarget Target target);
 }

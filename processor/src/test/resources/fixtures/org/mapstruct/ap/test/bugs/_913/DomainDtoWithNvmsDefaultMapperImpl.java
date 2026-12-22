@@ -151,6 +151,9 @@ public class DomainDtoWithNvmsDefaultMapperImpl implements DomainDtoWithNvmsDefa
                 }
             }
         }
+        else {
+            target.setStringsWithDefault( helper.toList( "3" ) );
+        }
     }
 
     @Override
@@ -252,6 +255,9 @@ public class DomainDtoWithNvmsDefaultMapperImpl implements DomainDtoWithNvmsDefa
                     target.setStringsWithDefault( helper.toList( "3" ) );
                 }
             }
+        }
+        else {
+            target.setStringsWithDefault( helper.toList( "3" ) );
         }
 
         return target;

@@ -10,11 +10,18 @@
 <#-- @ftlvariable name="ext.targetType" type="org.mapstruct.ap.internal.model.common.Type" -->
 <#import '../macro/CommonMacros.ftl' as lib >
 <@lib.handleExceptions>
-  <#if includeSourceNullCheck>
+  <#if includeSourceNullCheck && !(ext.useNullSource!false)>
     <@lib.sourceLocalVarAssignment/>
     if ( <@handleSourceReferenceNullCheck/> ) {
+      <@lib.sourceLocalVarAssignment afterPresenceCheck=true/>
       <@assignToExistingTarget/>
+      <#if ext.checkNestedSource!false>
+      if ( ${sourceLocalVarName} != null ) {
+          <@lib.handleAssignment/>;
+      }
+      <#else>
       <@lib.handleAssignment/>;
+      </#if>
     }
     <#if setExplicitlyToDefault || setExplicitlyToNull>
     else {
