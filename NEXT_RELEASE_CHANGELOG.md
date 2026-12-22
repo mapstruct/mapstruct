@@ -10,6 +10,8 @@
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
 * `@Condition` applied to the wrong source parameter in mapping methods with multiple source parameters (#4037)
 * `@Condition` for a shared supertype applied to the source parameter instead of the property (#3209)
+* `NullValuePropertyMappingStrategy` not applied in update methods to collection and map properties that only have a setter, e.g. in a builder (#3552)
+* Generated code does not compile for `EnumSet` and `EnumMap` properties in update methods with `NullValuePropertyMappingStrategy#SET_TO_DEFAULT` (#3552)
 
 ### Documentation
 
@@ -29,3 +31,10 @@ A `@Condition` method that only takes a source parameter, e.g. `@Condition boole
 This also applied unrelated conditions: in `Target map(Source source, String slotId)`, `@Condition boolean isNotBlank(String value)` was applied to `Integer` properties as `isNotBlank( slotId )`.
 To keep the check for a property, also take the value of the source property: `@Condition boolean shouldMap(Source source, String value)`.
 To check the source parameter before mapping it, use `@SourceParameterCondition`.
+
+#### `NullValuePropertyMappingStrategy` is applied to collections and maps without a getter (#3552)
+
+In update methods, a `null` source collection or map used to leave a target property without a getter (e.g. in a builder), or any target property with `CollectionMappingStrategy#TARGET_IMMUTABLE`, untouched.
+Now the setter is called, like for any other property: with `null` for the default `SET_TO_NULL`, and with an empty collection or map for `SET_TO_DEFAULT` (if the type can be instantiated without arguments, which is e.g. not the case for `EnumMap`).
+The same happens when a source presence checker returns `false`.
+Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing value.
