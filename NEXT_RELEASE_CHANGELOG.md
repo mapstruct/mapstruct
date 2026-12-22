@@ -12,6 +12,7 @@
 * `@Condition` for a shared supertype applied to the source parameter instead of the property (#3209)
 * `NullValuePropertyMappingStrategy` not applied in update methods to collection and map properties that only have a setter, e.g. in a builder (#3552)
 * Generated code does not compile for `EnumSet` and `EnumMap` properties in update methods with `NullValuePropertyMappingStrategy#SET_TO_DEFAULT` (#3552)
+* Generated code does not compile when a mapping method returns a supertype of the wrapper of a primitive target, e.g. `Number` for `int` (#3432)
 
 ### Documentation
 

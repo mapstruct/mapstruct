@@ -84,14 +84,14 @@ public class MethodMatcher {
         if ( !analyser.candidateReturnType.isVoid() ) {
             if ( targetType.isPrimitive() ) {
                 // If the target type is primitive
-                // then we are going to check if its boxed equivalent
-                // is assignable to the candidate return type
+                // then we are going to check if the boxed equivalent of the candidate return type
+                // is assignable to its boxed equivalent
                 // This is done because primitives can be assigned from their own narrower counterparts
                 // directly without any casting.
                 // e.g. a Long is assignable to a primitive double
                 // However, in order not to lose information we are not going to allow this
-                return targetType.getBoxedEquivalent()
-                    .isAssignableTo( analyser.candidateReturnType.getBoxedEquivalent() );
+                return analyser.candidateReturnType.getBoxedEquivalent()
+                    .isAssignableTo( targetType.getBoxedEquivalent() );
             }
             if ( !( analyser.candidateReturnType.isAssignableTo( targetType ) ) ) {
                 return false;
