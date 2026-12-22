@@ -129,11 +129,12 @@ public class ConditionalMappingTest {
     @WithClasses({
         ConditionalMethodWithSourceParameterMapper.class
     })
-    public void conditionalMethodWithSourceParameter() {
+    @IssueKey("4037")
+    public void conditionalMethodWithOnlySourceParameterIsNotUsedForProperties() {
         ConditionalMethodWithSourceParameterMapper mapper = ConditionalMethodWithSourceParameterMapper.INSTANCE;
 
         BasicEmployee employee = mapper.map( new BasicEmployeeDto( "Tester" ) );
-        assertThat( employee.getName() ).isNull();
+        assertThat( employee.getName() ).isEqualTo( "Tester" );
 
         employee = mapper.map( new BasicEmployeeDto( "Tester", "map" ) );
         assertThat( employee.getName() ).isEqualTo( "Tester" );

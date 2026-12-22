@@ -1785,7 +1785,11 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                     .options( method.getOptions().getBeanMapping() )
                     .build();
 
-                unprocessedSourceParameters.remove( sourceRef.getParameter() );
+                if ( !sourceRef.getParameter().getType().isStreamOrIterableFromJavaStdLib() ) {
+                    // Using a property of an iterable or stream, e.g. Collection#isEmpty, does not map its elements.
+                    // Therefore, the parameter itself can still be mapped
+                    unprocessedSourceParameters.remove( sourceRef.getParameter() );
+                }
 
                 if ( propertyMapping != null ) {
                     propertyMappings.add( propertyMapping );
@@ -2096,6 +2100,15 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         private void reportErrorForUnusedSourceParameters() {
             for ( Parameter sourceParameter : unprocessedSourceParameters ) {
                 Type parameterType = sourceParameter.getType();
+                if ( method instanceof SourceMethod && method.getSourceParameters().size() == 1
+                    && parameterType.isStreamOrIterableFromJavaStdLib() ) {
+                    ctx.getMessager()
+                        .printMessage(
+                            method.getExecutable(),
+                            Message.BEANMAPPING_ITERABLE_SOURCE_PARAMETER_NOT_MAPPED,
+                            sourceParameter.getName()
+                        );
+                }
                 if ( parameterType.isMapType() ) {
                     // We are only going to output a warning for the source parameter if it was unused
                     // i.e. the intention of the user was most likely to use it as a mapping from Bean to Map

@@ -32,7 +32,14 @@ public class ErroneousCollectionMappingTest {
             @Diagnostic(type = ErroneousCollectionToNonCollectionMapper.class,
                 kind = Kind.ERROR,
                 line = 15,
-                message = "Can't generate mapping method from iterable type from java stdlib to non-iterable type."),
+                message = "Ambiguous constructors found for creating java.lang.Integer: Integer(int), " +
+                    "Integer(java.lang.String). Either declare parameterless constructor or annotate the default " +
+                    "constructor with an annotation named @Default."),
+            @Diagnostic(type = ErroneousCollectionToNonCollectionMapper.class,
+                kind = Kind.ERROR,
+                line = 15,
+                message = "Can't map the iterable source parameter \"strings\" to any target property. " +
+                    "Consider adding a @Mapping for it."),
             @Diagnostic(type = ErroneousCollectionToNonCollectionMapper.class,
                 kind = Kind.ERROR,
                 line = 17,

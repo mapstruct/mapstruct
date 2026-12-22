@@ -98,6 +98,8 @@ carDto.getPassengers().addAll( personsToPersonDtos( car.getPassengers() ) );
 [WARNING]
 ====
 It is not allowed to declare mapping methods with an iterable source (from a java package) and a non-iterable target or the other way around. An error will be raised when detecting this situation.
+
+The exception is a bean mapping method that maps the iterable source itself to a target property, either because the names match or through a `@Mapping`, e.g. `Wrapper map(Collection<String> items)` where `Wrapper` has a property `items`.
 ====
 
 [[mapping-maps]]
