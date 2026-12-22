@@ -19,7 +19,10 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.TypeVariable;
+import javax.lang.model.type.WildcardType;
 
 import org.mapstruct.ap.internal.util.accessor.Accessor;
 import org.mapstruct.ap.internal.util.accessor.ElementAccessor;
@@ -96,7 +99,10 @@ public class Filters {
                 recordComponent.getSimpleName().toString(),
                 ReadAccessor.fromRecordComponent(
                     recordComponent,
-                    typeUtils.asMemberOf( (DeclaredType) typeMirror, recordComponent ),
+                    withoutWildcard(
+                        typeUtils.asMemberOf( (DeclaredType) typeMirror, recordComponent ),
+                        recordComponent.asType()
+                    ),
                     nullabilityResolver
                 )
             );
@@ -106,7 +112,34 @@ public class Filters {
     }
 
     private TypeMirror getReturnType(ExecutableElement executableElement) {
-        return getWithinContext( executableElement ).getReturnType();
+        return withoutWildcard(
+            getMethodAsMemberOfDefiningClass( executableElement ).getReturnType(),
+            executableElement.getReturnType()
+        );
+    }
+
+    /**
+     * Replaces a wildcard or type variable, which the accessed type can be when the type is e.g. {@code Source<?>},
+     * with its bound.
+     *
+     * @param accessedType the type of the accessor as member of the type
+     * @param declaredType the type of the accessor as declared
+     *
+     * @return the bound of a wildcard or type variable, otherwise the accessed type
+     */
+    private TypeMirror withoutWildcard(TypeMirror accessedType, TypeMirror declaredType) {
+        if ( accessedType.getKind() == TypeKind.WILDCARD ) {
+            TypeMirror extendsBound = ( (WildcardType) accessedType ).getExtendsBound();
+            if ( extendsBound != null ) {
+                return extendsBound;
+            }
+            // for '?' the bound of the declared type variable, e.g. 'T extends Bound', is used
+            return ( (TypeVariable) declaredType ).getUpperBound();
+        }
+        if ( accessedType.getKind() == TypeKind.TYPEVAR ) {
+            return ( (TypeVariable) declaredType ).getUpperBound();
+        }
+        return accessedType;
     }
 
     public interface FieldAccessorCreator <R> {
@@ -137,15 +170,18 @@ public class Filters {
     }
 
     private TypeMirror getFirstParameter(ExecutableElement executableElement) {
-        return first( getWithinContext( executableElement ).getParameterTypes() );
+        return first( getMethodAsMemberOfDefiningClass( executableElement ).getParameterTypes() );
     }
 
-    private ExecutableType getWithinContext( ExecutableElement executableElement ) {
+    private ExecutableType getMethodAsMemberOfDefiningClass( ExecutableElement executableElement ) {
         return (ExecutableType) typeUtils.asMemberOf( (DeclaredType) typeMirror, executableElement );
     }
 
     private TypeMirror getWithinContext( VariableElement variableElement ) {
-        return typeUtils.asMemberOf( (DeclaredType) typeMirror, variableElement );
+        return withoutWildcard(
+            typeUtils.asMemberOf( (DeclaredType) typeMirror, variableElement ),
+            variableElement.asType()
+        );
     }
 
     public List<Accessor> adderMethodsIn(List<ExecutableElement> elements) {

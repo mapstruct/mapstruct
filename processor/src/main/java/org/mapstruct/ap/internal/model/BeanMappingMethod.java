@@ -1879,8 +1879,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 PresenceCheckAccessor sourcePresenceChecker =
                     sourceParameterType.getPresenceChecker( targetPropertyName );
 
-                DeclaredType declaredSourceType = (DeclaredType) sourceParameterType.getTypeMirror();
-                Type returnType = ctx.getTypeFactory().getReturnType( declaredSourceType, sourceReadAccessor );
+                Type returnType = ctx.getTypeFactory().getReturnType( sourceReadAccessor );
                 sourceRef = new SourceReference.BuilderFromProperty().sourceParameter( sourceParameterToUse )
                                                                      .type( returnType )
                                                                      .readAccessor( sourceReadAccessor )
