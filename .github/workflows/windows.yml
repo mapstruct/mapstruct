@@ -19,5 +19,10 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: 21
+          cache: 'maven'
+          # The MapStruct artifacts are installed by the build itself
+          cache-path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/mapstruct/mapstruct*
       - name: 'Test'
         run: ./mvnw %MAVEN_ARGS% install

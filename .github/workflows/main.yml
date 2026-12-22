@@ -26,6 +26,11 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: ${{ matrix.java }}
+          cache: 'maven'
+          # The MapStruct artifacts are installed by the build itself
+          cache-path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/mapstruct/mapstruct*
       - name: 'Test'
         run: ./mvnw ${MAVEN_ARGS} -Djacoco.skip=${{ matrix.java != 21 }} install -DskipDistribution=${{ matrix.java != 21 }}
       - name: 'Generate coverage report'
@@ -55,6 +60,11 @@ jobs:
         with:
           distribution: 'zulu'
           java-version: 21
+          cache: 'maven'
+          # The MapStruct artifacts are installed by the build itself
+          cache-path: |
+            ~/.m2/repository
+            !~/.m2/repository/org/mapstruct/mapstruct*
       - name: 'Install Processor'
         run: ./mvnw ${MAVEN_ARGS} -DskipTests install -pl processor -am
       - name: 'Set up JDK ${{ matrix.java }} for running integration tests'
