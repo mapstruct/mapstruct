@@ -5,12 +5,8 @@
  */
 package org.mapstruct.ap.test.bugs._2436;
 
-import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
-import org.mapstruct.MappingTarget;
-import org.mapstruct.NullValueCheckStrategy;
-import org.mapstruct.ObjectFactory;
 import org.mapstruct.factory.Mappers;
 
 @Mapper
@@ -33,52 +29,5 @@ public interface Issue2436Mapper {
 
     default String asString(Source2 source2) {
         return "mapped-" + source2.getProperty2();
-    }
-
-    @BeanMapping(nullValueCheckStrategy = NullValueCheckStrategy.ALWAYS)
-    @Mapping(target = "nested.property1", source = "source1.property1", defaultValue = "default1")
-    NestedBean mapNested(Source1 source1, Source2 source2);
-
-    @Mapping(target = "nested.property1", source = "source1.property1", defaultValue = "default1")
-    void updateNested(Source1 source1, Source2 source2, @MappingTarget NestedBean target);
-
-    @Mapping(target = "nested.property1", source = "source1.nested.property1", defaultValue = "default1")
-    NestedBean mapNestedPath(NestedBean source1, Source2 source2);
-
-    @Mapping(target = "nested.property1", source = "source1.nested.property1", defaultValue = "default1")
-    void updateNestedPath(NestedBean source1, Source2 source2, @MappingTarget NestedBean target);
-
-    @Mapping(target = "nested.property1", source = "source1.nested.property1", defaultValue = "default1")
-    NestedBean mapWithPresenceCheck(CheckedSource source1, Source2 source2);
-
-    @Mapping(target = "nested.property1", source = "source1.nested.property1", defaultValue = "default1")
-    void updateWithPresenceCheck(CheckedSource source1, Source2 source2, @MappingTarget NestedBean target);
-
-    @ObjectFactory
-    default Source1 createNested(Source1 source) {
-        return new Source1();
-    }
-
-    @ObjectFactory
-    default Source1 createNested(Integer source) {
-        throw new AssertionError( "Unexpected factory overload" );
-    }
-
-    class CheckedSource extends NestedBean {
-        public boolean hasNested() {
-            return true;
-        }
-    }
-
-    class NestedBean {
-        private Source1 nested;
-
-        public Source1 getNested() {
-            return nested;
-        }
-
-        public void setNested(Source1 nested) {
-            this.nested = nested;
-        }
     }
 }

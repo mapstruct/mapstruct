@@ -240,8 +240,7 @@
     </#if>
 </#macro>
 <#macro renderDefaultAssignment propertyMapping>
-    <@includeModel object=propertyMapping.sourceParameterDefaultAssignment
-        useNullSource=propertyMapping.mappingNestedDefaults
+    <@includeModel object=propertyMapping.defaultValueAssignment
         targetBeanName=propertyMapping.constructorMapping?then("", resultName)
         existingInstanceMapping=existingInstanceMapping
         targetReadAccessorName=propertyMapping.targetReadAccessorName

@@ -8,8 +8,6 @@ package org.mapstruct.ap.test.bugs._2436;
 import java.util.Optional;
 
 import org.junit.jupiter.api.extension.RegisterExtension;
-import org.mapstruct.ap.test.bugs._2436.Issue2436Mapper.CheckedSource;
-import org.mapstruct.ap.test.bugs._2436.Issue2436Mapper.NestedBean;
 import org.mapstruct.ap.testutil.IssueKey;
 import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
@@ -242,79 +240,6 @@ class Issue2436Test {
 
         assertThat( target.getProperty1() ).isEqualTo( "default1" );
         generatedSource.forMapper( Issue2436Mapper.class ).content().containsOnlyOnce( "if ( details != null )" );
-    }
-
-    @ProcessorTest
-    @WithClasses(Issue2436Mapper.class)
-    void nullSourceAppliesDefaultToNestedTarget() {
-        NestedBean target = Issue2436Mapper.INSTANCE.mapNested( null, new Source2() );
-
-        assertThat( target.getNested().getProperty1() ).isEqualTo( "default1" );
-    }
-
-    @ProcessorTest
-    @WithClasses(Issue2436Mapper.class)
-    void updateWithNullSourceAppliesDefaultToExistingNestedTarget() {
-        NestedBean target = new NestedBean();
-        Source1 nested = new Source1();
-        nested.setProperty1( "existing" );
-        target.setNested( nested );
-
-        Issue2436Mapper.INSTANCE.updateNested( null, new Source2(), target );
-
-        assertThat( target.getNested() ).isSameAs( nested );
-        assertThat( nested.getProperty1() ).isEqualTo( "default1" );
-    }
-
-    @ProcessorTest
-    @WithClasses(Issue2436Mapper.class)
-    void updateWithNullSourceAndNestedSourceAndTargetProperties() {
-        NestedBean target = new NestedBean();
-
-        Issue2436Mapper.INSTANCE.updateNestedPath( null, new Source2(), target );
-
-        assertThat( target.getNested().getProperty1() ).isEqualTo( "default1" );
-    }
-
-    @ProcessorTest
-    @WithClasses(Issue2436Mapper.class)
-    void nullIntermediatePropertyMapsToNull() {
-        NestedBean target = Issue2436Mapper.INSTANCE.mapNestedPath( new NestedBean(), new Source2() );
-
-        assertThat( target.getNested() ).isNull();
-    }
-
-    @ProcessorTest
-    @WithClasses(Issue2436Mapper.class)
-    void updateClearsNestedTargetWhenIntermediatePropertyIsNull() {
-        NestedBean target = new NestedBean();
-        target.setNested( new Source1() );
-
-        Issue2436Mapper.INSTANCE.updateNestedPath( new NestedBean(), new Source2(), target );
-
-        assertThat( target.getNested() ).isNull();
-    }
-
-    @ProcessorTest
-    @WithClasses(Issue2436Mapper.class)
-    void presentButNullNestedPropertyMapsToNull() {
-        NestedBean target = Issue2436Mapper.INSTANCE.mapWithPresenceCheck( new CheckedSource(), new Source2() );
-
-        assertThat( target.getNested() ).isNull();
-    }
-
-    @ProcessorTest
-    @WithClasses(Issue2436Mapper.class)
-    void updateKeepsExistingValueWhenNestedPropertyIsPresentButNull() {
-        NestedBean target = new NestedBean();
-        Source1 nested = new Source1();
-        nested.setProperty1( "existing" );
-        target.setNested( nested );
-
-        Issue2436Mapper.INSTANCE.updateWithPresenceCheck( new CheckedSource(), new Source2(), target );
-
-        assertThat( target.getNested() ).isSameAs( nested );
-        assertThat( nested.getProperty1() ).isEqualTo( "existing" );
     }
 
     @ProcessorTest

@@ -516,10 +516,6 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 // Without a check it is there is nothing to map to default. The method does not accept nullable input
                 mapNullToDefault = false;
             }
-            // Let the generated method apply defaults even when the nested source is null.
-            else if ( method instanceof ForgedMethod && hasDefaults( propertyMappings, presenceChecksByParameter ) ) {
-                mapNullToDefault = true;
-            }
             // JSpecify: a @NonNull return forces RETURN_DEFAULT to avoid generating `return null`.
             // The extra presence-check guard is bean-specific and required for correctness, not just an
             // optimization: the bean template only emits a `return null` (and the presence-check wrapping that
@@ -2368,15 +2364,6 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         return presenceChecksByParameter.get( parameter.getName() );
     }
 
-    private static boolean hasDefaults(List<PropertyMapping> mappings, Map<String, PresenceCheck> checks) {
-        return mappings.stream().anyMatch( mapping -> mapping.getSourceParameterDefaultAssignment() != null
-            && isBuiltInPresenceCheck( checks.get( mapping.getSourceBeanName() ) ) );
-    }
-
-    boolean hasDefaults() {
-        return hasDefaults( propertyMappings, presenceChecksByParameter );
-    }
-
     private static boolean isBuiltInPresenceCheck(PresenceCheck check) {
         // A custom condition can reject a non-null source. In that case, skip the mapping.
         return check instanceof NullPresenceCheck || check instanceof OptionalPresenceCheck;
@@ -2389,7 +2376,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         List<PropertyMapping> mappings = constructorMapping ? constructorPropertyMappingsByParameter( parameter )
             : propertyMappingsByParameter( parameter );
         return mappings.stream()
-            .filter( mapping -> mapping.getSourceParameterDefaultAssignment() != null )
+            .filter( mapping -> mapping.getDefaultValueAssignment() != null )
             .collect( Collectors.toList() );
     }
 

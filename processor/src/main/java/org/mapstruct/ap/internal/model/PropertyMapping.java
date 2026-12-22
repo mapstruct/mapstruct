@@ -87,7 +87,6 @@ public class PropertyMapping extends ModelElement {
     private final Assignment assignment;
     private final Set<String> dependsOn;
     private final Assignment defaultValueAssignment;
-    private final boolean hasNestedDefaults;
     private final boolean constructorMapping;
 
     @SuppressWarnings("unchecked")
@@ -163,7 +162,6 @@ public class PropertyMapping extends ModelElement {
         private SelectionParameters selectionParameters;
         private MappingControl mappingControl;
         private MappingReferences forgeMethodWithMappingReferences;
-        private boolean hasNestedDefaults;
         private boolean forceUpdateMethod;
         private boolean forgedNamedBased = true;
         private NullValueCheckStrategyGem nvcs;
@@ -330,13 +328,13 @@ public class PropertyMapping extends ModelElement {
                 sourcePropertyName,
                 targetPropertyName,
                 sourceReference.getParameter().getOriginalName(),
-                targetWriteAccessor,
+                targetWriteAccessor.getSimpleName(),
                 targetReadAccessor,
                 targetType,
                 assignment,
                 dependsOn,
                 getDefaultValueAssignment( assignment ),
-                hasNestedDefaults
+                targetWriteAccessorType == AccessorType.PARAMETER
             );
         }
 
@@ -449,12 +447,6 @@ public class PropertyMapping extends ModelElement {
         }
 
         private Assignment assignToPlainViaSetter(Type targetType, Assignment rhs) {
-            // A presence check can pass even when the getter returns null.
-            boolean preserveNestedNull = hasNestedDefaults && !rhs.isSourceReferenceParameter()
-                && !method.getOptions().getBeanMapping().getNullValueMappingStrategy().isReturnDefault();
-            if ( preserveNestedNull && rhs.getSourcePresenceCheckerReference() != null ) {
-                rhs.setSourceLocalVarName( rhs.createUniqueVarName( sourceReference.getDeepestPropertyName() ) );
-            }
 
             if ( rhs.isCallingUpdateMethod() ) {
                 if ( targetReadAccessor == null ) {
@@ -554,13 +546,9 @@ public class PropertyMapping extends ModelElement {
                         }
                     }
                 }
-                // A missing intermediate property used to make the generated method return null.
-                boolean mapMissingPropertyToNull = !includeSourceNullCheck && preserveNestedNull;
-                if ( mapMissingPropertyToNull ) {
-                    String name = sourceReference.getDeepestPropertyName();
-                    rhs.setSourceLocalVarName( rhs.createUniqueVarName( name ) );
-                }
-                else if ( !includeSourceNullCheck ) {
+                if ( !includeSourceNullCheck ) {
+                    // solution for #834 introduced a local var and null check for nested properties always.
+                    // however, a local var is not needed if there's no need to check for null.
                     rhs.setSourceLocalVarName( null );
                 }
                 reportErrorWhenSetToDefaultCannotConstructTarget( targetType, null );
@@ -568,9 +556,8 @@ public class PropertyMapping extends ModelElement {
                     rhs,
                     method.getThrownTypes(),
                     isFieldAssignment(),
-                    includeSourceNullCheck || mapMissingPropertyToNull,
-                    mapMissingPropertyToNull || ( includeSourceNullCheck && nvpms == SET_TO_NULL
-                        && !targetType.isPrimitive() ),
+                    includeSourceNullCheck,
+                    includeSourceNullCheck && nvpms == SET_TO_NULL && !targetType.isPrimitive(),
                     nvpms == SET_TO_DEFAULT,
                     hasTwoOrMoreSettersWithName(),
                     targetType,
@@ -677,11 +664,6 @@ public class PropertyMapping extends ModelElement {
             if ( rhs.getSourcePresenceCheckerReference() != null ) {
                 // There is an explicit source presence check method -> do a null / presence check
                 return true;
-            }
-
-            // Pass null to the generated method so it can apply the nested defaults.
-            if ( rhs.isSourceReferenceParameter() && hasNestedDefaults ) {
-                return false;
             }
 
             if ( nvpms == SET_TO_DEFAULT || nvpms == IGNORE ) {
@@ -1093,14 +1075,6 @@ public class PropertyMapping extends ModelElement {
             return createForgedAssignment( sourceRHS, forgedMethod );
         }
 
-        @Override
-        Assignment createForgedAssignment(SourceRHS source, ForgedMethod methodRef, MappingMethod mappingMethod) {
-            if ( forgeMethodWithMappingReferences != null && mappingMethod instanceof BeanMappingMethod ) {
-                hasNestedDefaults = ( (BeanMappingMethod) mappingMethod ).hasDefaults();
-            }
-            return super.createForgedAssignment( source, methodRef, mappingMethod );
-        }
-
         private ForgedMethodHistory getForgedMethodHistory(SourceRHS sourceRHS) {
             return getForgedMethodHistory( sourceRHS, "" );
         }
@@ -1290,11 +1264,13 @@ public class PropertyMapping extends ModelElement {
 
             return new PropertyMapping(
                 targetPropertyName,
-                targetWriteAccessor,
+                targetWriteAccessor.getSimpleName(),
                 targetReadAccessor,
                 targetType,
                 assignment,
-                dependsOn
+                dependsOn,
+                null,
+                targetWriteAccessorType == AccessorType.PARAMETER
             );
         }
 
@@ -1358,40 +1334,44 @@ public class PropertyMapping extends ModelElement {
 
             return new PropertyMapping(
                 targetPropertyName,
-                targetWriteAccessor,
+                targetWriteAccessor.getSimpleName(),
                 targetReadAccessor,
                 targetType,
                 assignment,
-                dependsOn
+                dependsOn,
+                null,
+                targetWriteAccessorType == AccessorType.PARAMETER
             );
         }
 
     }
 
     // Constructor for creating mappings of constant expressions.
-    private PropertyMapping(String name, Accessor targetWriteAccessor,
+    private PropertyMapping(String name, String targetWriteAccessorName,
         ReadAccessor targetReadAccessorProvider,
-        Type targetType, Assignment propertyAssignment, Set<String> dependsOn) {
-        this( name, null, null, targetWriteAccessor, targetReadAccessorProvider,
-            targetType, propertyAssignment, dependsOn, null, false );
+        Type targetType, Assignment propertyAssignment,
+        Set<String> dependsOn, Assignment defaultValueAssignment, boolean constructorMapping) {
+        this( name, null, null, targetWriteAccessorName, targetReadAccessorProvider,
+            targetType, propertyAssignment, dependsOn, defaultValueAssignment,
+            constructorMapping
+        );
     }
 
     private PropertyMapping(String sourcePropertyName, String name, String sourceBeanName,
-                            Accessor targetWriteAccessor, ReadAccessor targetReadAccessorProvider, Type targetType,
+                            String targetWriteAccessorName, ReadAccessor targetReadAccessorProvider, Type targetType,
                             Assignment assignment,
-                            Set<String> dependsOn, Assignment defaultValueAssignment, boolean hasNestedDefaults) {
+                            Set<String> dependsOn, Assignment defaultValueAssignment, boolean constructorMapping) {
         this.sourcePropertyName = sourcePropertyName;
         this.name = name;
         this.sourceBeanName = sourceBeanName;
-        this.targetWriteAccessorName = targetWriteAccessor.getSimpleName();
+        this.targetWriteAccessorName = targetWriteAccessorName;
         this.targetReadAccessorProvider = targetReadAccessorProvider;
         this.targetType = targetType;
 
         this.assignment = assignment;
         this.dependsOn = dependsOn != null ? dependsOn : Collections.emptySet();
         this.defaultValueAssignment = defaultValueAssignment;
-        this.hasNestedDefaults = hasNestedDefaults;
-        this.constructorMapping = targetWriteAccessor.getAccessorType() == AccessorType.PARAMETER;
+        this.constructorMapping = constructorMapping;
     }
 
     /**
@@ -1427,20 +1407,6 @@ public class PropertyMapping extends ModelElement {
 
     public Assignment getDefaultValueAssignment() {
         return defaultValueAssignment;
-    }
-
-    public boolean isMappingNestedDefaults() {
-        return hasNestedDefaults;
-    }
-
-    public boolean needsNestedSourceCheck() {
-        return hasNestedDefaults && assignment.getSourcePresenceCheckerReference() != null
-            && assignment.getSourceLocalVarName() != null;
-    }
-
-    public Assignment getSourceParameterDefaultAssignment() {
-        // The generated method sets the defaults on the nested target.
-        return hasNestedDefaults ? assignment : defaultValueAssignment;
     }
 
     public boolean isConstructorMapping() {

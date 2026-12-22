@@ -233,7 +233,9 @@ By default `null` will be returned, or `Optional.empty()` if the return type is 
 
 However, by specifying `nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT` on `@BeanMapping`, `@IterableMapping`, `@MapMapping`, or globally on `@Mapper` or `@MapperConfig`, the mapping result can be altered to return empty *default* values. This means for:
 
-* *Bean mappings*: an 'empty' target bean will be returned, with the exception of constants and expressions, they will be populated when present.
+* *Bean mappings*: MapStruct creates the target bean and applies any constants and expressions.
+For top-level target properties, MapStruct also applies the `defaultValue` or `defaultExpression` it would use for a `null` source property.
+Both `expression` and `defaultExpression` must handle `null` source arguments.
 * *Iterables / Arrays*: an empty iterable will be returned.
 * *Maps*: an empty map will be returned.
 

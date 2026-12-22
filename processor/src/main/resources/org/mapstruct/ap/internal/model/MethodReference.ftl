@@ -48,9 +48,6 @@
             "${ext.sourcePropertyName}"<#t>
         <#elseif param.targetPropertyName>
             "${ext.targetPropertyName}"<#t>
-        <#elseif (ext.useNullSource!false) && (param.sourceRHS?? || assignment??)>
-            <#-- Cast null so Java picks the same factory overload. -->
-            <#if param.sourceRHS?? && !param.type.optionalType>(<@includeModel object=param.type/>) </#if>${param.type.null}<#t>
         <#elseif param.sourceRHS??>
             <@_assignment assignmentToUse=param.sourceRHS/><#t>
         <#elseif assignment??>
