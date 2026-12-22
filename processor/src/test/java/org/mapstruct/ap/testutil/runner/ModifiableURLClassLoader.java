@@ -172,7 +172,7 @@ final class ModifiableURLClassLoader extends URLClassLoader {
         }
         for ( int i = 0; i < parsedClassFile.memberCount; i++ ) {
             if ( !"<clinit>".equals( parsedClassFile.memberNames.get( i ) ) &&
-                !Modifier.isPublic( parsedClassFile.memberAccessFlags.get( i ) ) ) {
+                    memberModifierNeedsReload( parsedClassFile.memberAccessFlags.get( i ) ) ) {
                 return true;
             }
         }
@@ -192,6 +192,10 @@ final class ModifiableURLClassLoader extends URLClassLoader {
         }
 
         return false;
+    }
+
+    private static boolean memberModifierNeedsReload( int mod ) {
+        return !( Modifier.isPublic( mod ) || Modifier.isPrivate( mod ) );
     }
 
     /**
