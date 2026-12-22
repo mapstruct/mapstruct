@@ -36,6 +36,7 @@ import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_NULL;
+import static org.mapstruct.ap.internal.util.Collections.first;
 
 /**
  * A builder that is used for creating an assignment to a collection.
@@ -75,6 +76,7 @@ public class CollectionAssignmentBuilder {
     private SourceRHS sourceRHS;
     private NullValueCheckStrategyGem nvcs;
     private NullValuePropertyMappingStrategyGem nvpms;
+    private boolean mustCastForNull;
 
     public CollectionAssignmentBuilder mappingBuilderContext(MappingBuilderContext ctx) {
         this.ctx = ctx;
@@ -136,11 +138,19 @@ public class CollectionAssignmentBuilder {
         return this;
     }
 
+    public CollectionAssignmentBuilder mustCastForNull(boolean mustCastForNull) {
+        this.mustCastForNull = mustCastForNull;
+        return this;
+    }
+
     public Assignment build() {
         Assignment result = assignment;
 
         CollectionMappingStrategyGem cms = method.getOptions().getMapper().getCollectionMappingStrategy();
         boolean targetImmutable = cms == CollectionMappingStrategyGem.TARGET_IMMUTABLE || targetReadAccessor == null;
+        // A type without a parameterless constructor, e.g. EnumMap, cannot be set to an empty instance
+        NullValuePropertyMappingStrategyGem strategy =
+            nvpms == SET_TO_DEFAULT && !canCreateEmptyInstance() ? IGNORE : nvpms;
 
         if ( targetAccessorType == AccessorType.SETTER || targetAccessorType.isFieldAssignment() ) {
 
@@ -175,19 +185,21 @@ public class CollectionAssignmentBuilder {
                     result,
                     method.getThrownTypes(),
                     targetType,
-                    nvpms,
+                    strategy,
                     ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment()
                 );
             }
-            else if ( method.isUpdateMethod() && nvpms == IGNORE ) {
+            else if ( method.isUpdateMethod() && strategy == IGNORE ) {
 
                 result = new SetterWrapperForCollectionsAndMapsWithNullCheck(
                     result,
                     method.getThrownTypes(),
                     targetType,
                     ctx.getTypeFactory(),
-                    targetAccessorType.isFieldAssignment()
+                    targetAccessorType.isFieldAssignment(),
+                    strategy,
+                    mustCastForNull
                 );
             }
             else if ( result.needsParameterNullCheck() ) {
@@ -199,16 +211,16 @@ public class CollectionAssignmentBuilder {
                     method.getThrownTypes(),
                     targetAccessorType.isFieldAssignment(),
                     true,
-                    false,
-                    false,
-                    false,
-                    null,
+                    strategy == SET_TO_NULL,
+                    strategy == SET_TO_DEFAULT,
+                    mustCastForNull,
+                    targetType,
                     false,
                     null,
                     null
                 );
             }
-            else if ( setterWrapperNeedsSourceNullCheck( result )
+            else if ( setterWrapperNeedsSourceNullCheck( result, strategy )
                 && canBeMappedOrDirectlyAssigned( result ) ) {
 
                 result = new SetterWrapperForCollectionsAndMapsWithNullCheck(
@@ -216,7 +228,9 @@ public class CollectionAssignmentBuilder {
                     method.getThrownTypes(),
                     targetType,
                     ctx.getTypeFactory(),
-                    targetAccessorType.isFieldAssignment()
+                    targetAccessorType.isFieldAssignment(),
+                    strategy,
+                    mustCastForNull
                 );
             }
             else if ( canBeMappedOrDirectlyAssigned( result ) ) {
@@ -236,7 +250,10 @@ public class CollectionAssignmentBuilder {
                     method.getThrownTypes(),
                     targetType,
                     ctx.getTypeFactory(),
-                    targetAccessorType.isFieldAssignment() );
+                    targetAccessorType.isFieldAssignment(),
+                    strategy,
+                    mustCastForNull
+                );
             }
             else {
                 ctx.getMessager().printMessage(
@@ -278,9 +295,10 @@ public class CollectionAssignmentBuilder {
      * Checks whether the setter wrapper should include a null / presence check or not
      *
      * @param rhs the source right hand side
+     * @param strategy the strategy to apply when the source is {@code null}
      * @return whether to include a null / presence check or not
      */
-    private boolean setterWrapperNeedsSourceNullCheck(Assignment rhs) {
+    private boolean setterWrapperNeedsSourceNullCheck(Assignment rhs, NullValuePropertyMappingStrategyGem strategy) {
         // JSpecify: source @NonNull means the value is guaranteed non-null, skip the wrapper.
         // The nullability of the assignment itself only describes its result and not the source.
         Nullability sourceNullability = sourceRHS.getSourceNullability();
@@ -302,11 +320,25 @@ public class CollectionAssignmentBuilder {
             return true;
         }
 
+        if ( strategy == SET_TO_DEFAULT ) {
+            // NullValuePropertyMappingStrategy is SET_TO_DEFAULT -> do a null check
+            return true;
+        }
+
         if ( rhs.getType().isDirect() ) {
             return true;
         }
 
         return false;
+    }
+
+    private boolean canCreateEmptyInstance() {
+        if ( targetType.isEnumSet() ) {
+            // EnumSet.noneOf needs the class of the enum
+            return targetType.getTypeParameters().size() == 1 && first( targetType.getTypeParameters() ).isEnumType();
+        }
+        return hasNoArgsConstructor()
+            && ( targetType.getImplementationType() != null || targetType.hasAccessibleParameterlessConstructor() );
     }
 
     private boolean hasCopyConstructor() {

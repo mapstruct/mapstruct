@@ -89,6 +89,12 @@ public class SetterWrapper extends AssignmentWrapper {
         if ( isSetExplicitlyToNull() && isMustCastForNull() ) {
             imported.add( nullCastType );
         }
+        if ( isSetExplicitlyToDefault() && nullCastType.getImplementationType() != null ) {
+            imported.addAll( nullCastType.getImplementationType().getImportTypes() );
+        }
+        if ( isSetExplicitlyToDefault() && nullCastType.isEnumSet() ) {
+            imported.addAll( nullCastType.getImportTypes() );
+        }
         if ( needsResultNullCheck ) {
             imported.add( returnType );
         }
