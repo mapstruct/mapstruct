@@ -67,7 +67,7 @@
       else {
         <@handeDefaultAssigment/>
       }
-    <#elseif setExplicitlyToDefault || setExplicitlyToNull>
+    <#elseif (setExplicitlyToDefault!false) || (setExplicitlyToNull!false)>
       else {
         <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if setExplicitlyToDefault><@lib.initTargetObject/><#else><#if mustCastForNull!false>(<@includeModel object=ext.targetType/>) </#if>${ext.targetType.null}</#if></@lib.handleWrite>;
       }
@@ -78,8 +78,8 @@
 
   purpose: macro surrounds nested with either a source presence checker or a null check. It always uses
            a local variable. Note that the local variable assignemnt is inside the IF statement for the
-           source presence check. Note also, that the else clause contains the default variable assignment if
-           present.
+           source presence check. Note also, that the else clause is added when applicable (see
+           elseDefaultAssignment).
 
            requires: caller to implement String:getNullCheckLocalVarName()
                      caller to implement Type:getNullCheckLocalVarType()
@@ -103,11 +103,7 @@
       <#nested>
     }
   </#if>
-  <#if ext.defaultValueAssignment?? >
-  else {
-    <@handeDefaultAssigment/>
-  }
-  </#if>
+  <@elseDefaultAssignment/>
 </#macro>
 
 <#--
@@ -227,6 +223,8 @@ Performs a default assignment with a default value.
 <#macro constructTargetObject targetType><@compress single_line=true>
     <#if targetType.implementationType??>
         new <@includeModel object=targetType.implementationType raw=true/><#if targetType.implementationType.typeParameters?size != 0><></#if>()
+    <#elseif targetType.enumSet>
+        <@includeModel object=targetType raw=true/>.noneOf( <@includeModel object=targetType.typeParameters[0] raw=true/>.class )
     <#elseif targetType.arrayType>
         <@constructArrayType targetType=targetType targetSize=0/>
     <#elseif targetType.sensibleDefault??>

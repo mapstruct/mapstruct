@@ -44,13 +44,13 @@ public interface ConditionalMethodWithClassQualifiersMapper {
 
         @Condition
         @Named("american")
-        static boolean isAmericanCitizen(EmployeeDto employerDto) {
+        static boolean isAmericanCitizen(EmployeeDto employerDto, String value) {
             return "US".equals( employerDto.getCountry() );
         }
 
         @Condition
         @Named("british")
-        static boolean isBritishCitizen(EmployeeDto employeeDto) {
+        static boolean isBritishCitizen(EmployeeDto employeeDto, String value) {
             return "UK".equals( employeeDto.getCountry() );
         }
     }

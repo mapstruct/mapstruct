@@ -370,6 +370,14 @@ public class Type extends ModelElement implements Comparable<Type> {
         return isIterableType() || isStreamType();
     }
 
+    /**
+     * @return {@code true} if this type is a {@link java.util.stream.Stream}, or an iterable from a {@code java}
+     * package, i.e. a container of elements and not a bean that happens to be iterable
+     */
+    public boolean isStreamOrIterableFromJavaStdLib() {
+        return isStreamType() || ( isIterableType() && isJavaLangType() );
+    }
+
     public boolean isCollectionType() {
         return isCollectionType;
     }
@@ -545,7 +553,7 @@ public class Type extends ModelElement implements Comparable<Type> {
             result.addAll( parameter.getImportTypes() );
         }
 
-        if ( ( hasExtendsBound() || hasSuperBound() ) && getTypeBound() != null ) {
+        if ( hasTypeBound() ) {
             result.addAll( getTypeBound().getImportTypes() );
         }
 
@@ -1014,7 +1022,7 @@ public class Type extends ModelElement implements Comparable<Type> {
 
     private Type determinePreferredType(Accessor readAccessor) {
         if ( readAccessor != null ) {
-            return typeFactory.getReturnType( (DeclaredType) typeMirror, readAccessor );
+            return typeFactory.getReturnType( readAccessor );
         }
         return null;
     }
@@ -1026,7 +1034,7 @@ public class Type extends ModelElement implements Comparable<Type> {
         }
         else if ( candidate.getAccessorType() == AccessorType.GETTER
                         || candidate.getAccessorType().isFieldAssignment() ) {
-            return typeFactory.getReturnType( (DeclaredType) typeMirror, candidate );
+            return typeFactory.getReturnType( candidate );
         }
         return null;
     }
@@ -1481,6 +1489,10 @@ public class Type extends ModelElement implements Comparable<Type> {
         return boundingBase;
     }
 
+    public boolean hasTypeBound() {
+        return (hasExtendsBound() || hasSuperBound()) &&  getTypeBound() != null;
+    }
+
     public List<Type> getTypeBounds() {
         if ( this.boundTypes != null ) {
             return boundTypes;
@@ -1732,7 +1744,7 @@ public class Type extends ModelElement implements Comparable<Type> {
     }
 
     public boolean isWildCardBoundByTypeVar() {
-        return ( hasExtendsBound() || hasSuperBound() ) && getTypeBound().isTypeVar();
+        return hasTypeBound() && getTypeBound().isTypeVar();
     }
 
     public boolean isArrayTypeVar() {
@@ -1958,11 +1970,8 @@ public class Type extends ModelElement implements Comparable<Type> {
         if ( className == null ) {
             return null;
         }
-        String trimmedClassName = className;
-        while ( trimmedClassName.endsWith( "[]" ) ) {
-            trimmedClassName = trimmedClassName.substring( 0, trimmedClassName.length() - 2 );
-        }
-        return trimmedClassName;
+        int arrayPos = className.indexOf( '[' );
+        return arrayPos == -1 ? className : className.substring( 0, arrayPos );
     }
 
     private static String nameWithTopLevelTypeName(TypeElement element, String name) {
