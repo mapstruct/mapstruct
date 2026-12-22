@@ -24,9 +24,9 @@ public enum NullValueMappingStrategy {
      * the annotated method:
      * <ul>
      * <li>For bean mappings, MapStruct creates the target bean and applies any {@link Mapping#constant()} and
-     * {@link Mapping#expression()} mappings. For top-level target properties, MapStruct also applies the
-     * {@link Mapping#defaultValue()} or {@link Mapping#defaultExpression()} it would use for a {@code null}
-     * source property.
+     * {@link Mapping#expression()} mappings. For top-level target properties, MapStruct can also use
+     * {@link Mapping#defaultValue()} or evaluate {@link Mapping#defaultExpression()} when the source argument
+     * is {@code null}.
      * Expressions must handle {@code null} source arguments.</li>
      * <li>For iterable mapping methods an empty collection will be returned.</li>
      * <li>For map mapping methods an empty map will be returned.</li>

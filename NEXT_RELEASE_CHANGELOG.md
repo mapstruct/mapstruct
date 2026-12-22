@@ -25,7 +25,6 @@ Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing target collec
 
 #### Defaults for null source parameters (#2436, #3819)
 
-When one source is `null` and another is present, MapStruct now applies `defaultValue` or evaluates `defaultExpression` for top-level target properties.
+When one source is `null` and another is present, MapStruct can now use `defaultValue` or evaluate `defaultExpression` for top-level target properties mapped from the `null` source.
 This also applies with `NullValueMappingStrategy.RETURN_DEFAULT` and to updates that map their only source directly.
-MapStruct still skips mappings when a custom `@SourceParameterCondition` returns `false`.
 As with `expression`, `java( s1.getOther() )` in a `defaultExpression` throws a `NullPointerException` if `s1` is `null`.
