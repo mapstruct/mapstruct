@@ -370,6 +370,14 @@ public class Type extends ModelElement implements Comparable<Type> {
         return isIterableType() || isStreamType();
     }
 
+    /**
+     * @return {@code true} if this type is a {@link java.util.stream.Stream}, or an iterable from a {@code java}
+     * package, i.e. a container of elements and not a bean that happens to be iterable
+     */
+    public boolean isStreamOrIterableFromJavaStdLib() {
+        return isStreamType() || ( isIterableType() && isJavaLangType() );
+    }
+
     public boolean isCollectionType() {
         return isCollectionType;
     }

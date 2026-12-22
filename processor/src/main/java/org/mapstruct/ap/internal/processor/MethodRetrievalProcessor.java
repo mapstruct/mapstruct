@@ -561,12 +561,7 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
         if ( sourceParameters.size() == 1 ) {
             Type parameterType = sourceParameters.get( 0 ).getType();
 
-            if ( isStreamTypeOrIterableFromJavaStdLib( parameterType ) && !resultType.isIterableOrStreamType() ) {
-                messager.printMessage( method, Message.RETRIEVAL_ITERABLE_TO_NON_ITERABLE );
-                return false;
-            }
-
-            if ( !parameterType.isIterableOrStreamType() && isStreamTypeOrIterableFromJavaStdLib( resultType ) ) {
+            if ( !parameterType.isIterableOrStreamType() && resultType.isStreamOrIterableFromJavaStdLib() ) {
                 messager.printMessage( method, Message.RETRIEVAL_NON_ITERABLE_TO_ITERABLE );
                 return false;
             }
@@ -626,10 +621,6 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
         }
 
         return true;
-    }
-
-    private boolean isStreamTypeOrIterableFromJavaStdLib(Type type) {
-        return type.isStreamType() || ( type.isIterableType() && type.isJavaLangType() );
     }
 
     /**

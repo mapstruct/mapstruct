@@ -4,6 +4,7 @@
 
 * Avoid redundant null check for a source parameter already covered by the method's null guard (#3133)
 * Support map keys that contain dots in `Mapping#source` by escaping the dot, e.g. `source = "a\\.b"` (#3066)
+* Support mapping a single iterable or stream source parameter to a property of a bean (#3342)
 
 ### Bugs
 
@@ -39,3 +40,8 @@ In update methods, a `null` source collection or map used to leave a target prop
 Now the setter is called, like for any other property: with `null` for the default `SET_TO_NULL`, and with an empty collection or map for `SET_TO_DEFAULT` (if the type can be instantiated without arguments, which is e.g. not the case for `EnumMap`).
 The same happens when a source presence checker returns `false`.
 Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing value.
+
+#### Iterable and stream source parameters are mapped by name even if one of their properties is mapped (#3342)
+
+In methods with several source parameters, an iterable (from a java package) or stream source parameter was not mapped to the target property with the same name if one of its own properties, e.g. `Collection#isEmpty`, was implicitly mapped to another target property.
+Now both are mapped. Use `@Mapping(target = "items", ignore = true)` to keep such a target property unmapped.
