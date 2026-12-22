@@ -482,8 +482,12 @@ public class PropertyMapping extends ModelElement {
                     }
 
                 }
-                boolean includeSourceNullCheck = !rhs.isSourceReferenceParameter();
-                if ( includeSourceNullCheck ) {
+                // A source parameter reference (e.g. source = ".") needs no null check of its own,
+                // but an explicit presence check (conditionExpression / @Condition) must still be
+                // honoured, otherwise the condition is silently ignored for update mappings.
+                boolean includeSourceNullCheck = !rhs.isSourceReferenceParameter()
+                    || rhs.getSourcePresenceCheckerReference() != null;
+                if ( includeSourceNullCheck && rhs.getSourcePresenceCheckerReference() == null ) {
                     // JSpecify: source @NonNull means no null check needed
                     if ( !rhs.needsParameterNullCheck() && isSourceJSpecifyNonNull() ) {
                         includeSourceNullCheck = false;
