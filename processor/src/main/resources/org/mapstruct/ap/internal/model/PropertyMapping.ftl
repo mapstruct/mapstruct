@@ -12,6 +12,7 @@
                targetReadAccessorName=targetReadAccessorName
                targetWriteAccessorName=targetWriteAccessorName
                sourcePropertyName=sourcePropertyName
+               sourceParameterPresent=ext.sourceParameterPresent
                targetPropertyName=name
                targetType=targetType
                defaultValueAssignment=defaultValueAssignment />

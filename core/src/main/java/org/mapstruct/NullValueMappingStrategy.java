@@ -23,10 +23,11 @@ public enum NullValueMappingStrategy {
      * If {@code null} is passed to a mapping method, a default value will be returned. The value depends on the kind of
      * the annotated method:
      * <ul>
-     * <li>For bean mapping methods the target type will be instantiated and returned. Any properties of the target type
-     * which are mapped via {@link Mapping#expression()} or {@link Mapping#constant()} will be populated based on the
-     * given expression or constant. Note that expressions must be prepared to deal with {@code null} values in this
-     * case.</li>
+     * <li>For bean mappings, MapStruct creates the target bean and applies any {@link Mapping#constant()} and
+     * {@link Mapping#expression()} mappings. For top-level target properties, MapStruct can also use
+     * {@link Mapping#defaultValue()} or evaluate {@link Mapping#defaultExpression()} when the source argument
+     * is {@code null}.
+     * Expressions must handle {@code null} source arguments.</li>
      * <li>For iterable mapping methods an empty collection will be returned.</li>
      * <li>For map mapping methods an empty map will be returned.</li>
      * <li>For optional mapping methods an empty optional will be returned.</li>

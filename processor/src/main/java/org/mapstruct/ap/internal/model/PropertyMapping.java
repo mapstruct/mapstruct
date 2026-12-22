@@ -1409,6 +1409,11 @@ public class PropertyMapping extends ModelElement {
         return defaultValueAssignment;
     }
 
+    boolean hasSourceParameterDefault() {
+        // UpdateWrapper does not apply the mapping's explicit default when the source property is null.
+        return defaultValueAssignment != null && !( assignment instanceof UpdateWrapper );
+    }
+
     public boolean isConstructorMapping() {
         return constructorMapping;
     }

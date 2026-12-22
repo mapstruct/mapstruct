@@ -56,6 +56,8 @@ import org.mapstruct.ap.internal.model.common.TypeFactory;
 import org.mapstruct.ap.internal.model.common.TypeInstance;
 import org.mapstruct.ap.internal.model.dependency.GraphAnalyzer;
 import org.mapstruct.ap.internal.model.dependency.GraphAnalyzer.GraphAnalyzerBuilder;
+import org.mapstruct.ap.internal.model.presence.NullPresenceCheck;
+import org.mapstruct.ap.internal.model.presence.OptionalPresenceCheck;
 import org.mapstruct.ap.internal.model.source.BeanMappingOptions;
 import org.mapstruct.ap.internal.model.source.MappingOptions;
 import org.mapstruct.ap.internal.model.source.Method;
@@ -2360,6 +2362,42 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
     public PresenceCheck getPresenceCheckByParameter(Parameter parameter) {
         return presenceChecksByParameter.get( parameter.getName() );
+    }
+
+    private static boolean isBuiltInPresenceCheck(PresenceCheck check) {
+        // A custom condition can reject a non-null source. In that case, skip the mapping.
+        return check instanceof NullPresenceCheck || check instanceof OptionalPresenceCheck;
+    }
+
+    public List<PropertyMapping> propertyMappingsWithDefaults(Parameter parameter, boolean constructorMapping) {
+        if ( !isBuiltInPresenceCheck( getPresenceCheckByParameter( parameter ) ) ) {
+            return Collections.emptyList();
+        }
+        List<PropertyMapping> mappings = constructorMapping ? constructorPropertyMappingsByParameter( parameter )
+            : propertyMappingsByParameter( parameter );
+        return mappings.stream()
+            .filter( PropertyMapping::hasSourceParameterDefault )
+            .collect( Collectors.toList() );
+    }
+
+    public boolean isSourceParameterChecked(PropertyMapping mapping) {
+        return isDirectParameterDefault( mapping )
+            && mapping.getAssignment().getSourcePresenceCheckerReference() == null;
+    }
+
+    private boolean isDirectParameterDefault(PropertyMapping mapping) {
+        return mapping.hasSourceParameterDefault() && mapping.getAssignment().isSourceReferenceParameter()
+            && presenceChecksByParameter.get( mapping.getSourceBeanName() ) instanceof NullPresenceCheck;
+    }
+
+    public List<PropertyMapping> getDefaultsBeforeReturn() {
+        // Apply direct mappings before the update returns, but leave other properties alone.
+        if ( !isExistingInstanceMapping() || getSourceParameters().size() != 1 ) {
+            return Collections.emptyList();
+        }
+        return propertyMappingsByParameter( getSourceParameters().get( 0 ) ).stream()
+            .filter( this::isDirectParameterDefault )
+            .collect( Collectors.toList() );
     }
 
     public List<Parameter> getSourceParametersNeedingPresenceCheck() {

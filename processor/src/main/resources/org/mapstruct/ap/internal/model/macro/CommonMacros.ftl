@@ -16,7 +16,9 @@
 <#-- @ftlvariable name="ext" type="java.util.Map" -->
 <#-- @ftlvariable name="ext.targetType" type="org.mapstruct.ap.internal.model.common.Type" -->
 <#macro handleSourceReferenceNullCheck>
-    <#if sourcePresenceCheckerReference??>
+    <#if ext.sourceParameterPresent!false>
+        <#nested>
+    <#elseif sourcePresenceCheckerReference??>
         if ( <@includeModel object=sourcePresenceCheckerReference
                targetPropertyName=ext.targetPropertyName
                sourcePropertyName=ext.sourcePropertyName
