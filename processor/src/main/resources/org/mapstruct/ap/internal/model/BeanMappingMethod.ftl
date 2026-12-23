@@ -54,7 +54,7 @@
     <#if !existingInstanceMapping>
         <#if hasConstructorMappings()>
             <#if (sourceParameters?size > 1)>
-                <#list sourceParametersNeedingPresenceCheck as sourceParam>
+                <#list sourceParametersNeedingPresenceCheckForConstructorMappings as sourceParam>
                     <#if (constructorPropertyMappingsByParameter(sourceParam)?size > 0)>
                         <#list constructorPropertyMappingsByParameter(sourceParam) as propertyMapping>
                             <@includeModel object=propertyMapping.targetType /> ${propertyMapping.targetWriteAccessorName} = ${propertyMapping.targetType.null};
@@ -71,7 +71,7 @@
                         }
                     </#if>
                 </#list>
-                <#list sourceParametersNotNeedingPresenceCheck as sourceParam>
+                <#list sourceParametersNotNeedingPresenceCheckForConstructorMappings as sourceParam>
                     <#if (constructorPropertyMappingsByParameter(sourceParam)?size > 0)>
                         <#list constructorPropertyMappingsByParameter(sourceParam) as propertyMapping>
                             <@includeModel object=propertyMapping.targetType /> ${propertyMapping.targetWriteAccessorName} = ${propertyMapping.targetType.null};
@@ -117,7 +117,7 @@
     	</#if>
     </#list>
     <#if (sourceParameters?size > 1)>
-        <#list sourceParametersNeedingPresenceCheck as sourceParam>
+        <#list sourceParametersNeedingPresenceCheckForPropertyMappings as sourceParam>
             <#if (propertyMappingsByParameter(sourceParam)?size > 0)>
                 if ( <@includeModel object=getPresenceCheckByParameter(sourceParam) /> ) {
                     <#assign sourceParamReassignment = getSourceParameterReassignment(sourceParam)!'' />
@@ -131,7 +131,7 @@
                 }
             </#if>
         </#list>
-        <#list sourceParametersNotNeedingPresenceCheck as sourceParam>
+        <#list sourceParametersNotNeedingPresenceCheckForPropertyMappings as sourceParam>
             <#if (propertyMappingsByParameter(sourceParam)?size > 0)>
                 <#list propertyMappingsByParameter(sourceParam) as propertyMapping>
                     <@includeModel object=propertyMapping targetBeanName=resultName existingInstanceMapping=existingInstanceMapping defaultValueAssignment=propertyMapping.defaultValueAssignment/>

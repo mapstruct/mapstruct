@@ -2374,15 +2374,27 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         return presenceChecksByParameter.get( parameter.getName() );
     }
 
-    public List<Parameter> getSourceParametersNeedingPresenceCheck() {
+    public List<Parameter> getSourceParametersNeedingPresenceCheckForConstructorMappings() {
         return getSourceParameters().stream()
-                            .filter( this::needsPresenceCheck )
+                            .filter( parameter -> needsPresenceCheck( parameter, true ) )
                             .collect( Collectors.toList() );
     }
 
-    public List<Parameter> getSourceParametersNotNeedingPresenceCheck() {
+    public List<Parameter> getSourceParametersNotNeedingPresenceCheckForConstructorMappings() {
         return getSourceParameters().stream()
-                            .filter( parameter -> !needsPresenceCheck( parameter ) )
+                            .filter( parameter -> !needsPresenceCheck( parameter, true ) )
+                            .collect( Collectors.toList() );
+    }
+
+    public List<Parameter> getSourceParametersNeedingPresenceCheckForPropertyMappings() {
+        return getSourceParameters().stream()
+                            .filter( parameter -> needsPresenceCheck( parameter, false ) )
+                            .collect( Collectors.toList() );
+    }
+
+    public List<Parameter> getSourceParametersNotNeedingPresenceCheckForPropertyMappings() {
+        return getSourceParameters().stream()
+                            .filter( parameter -> !needsPresenceCheck( parameter, false ) )
                             .collect( Collectors.toList() );
     }
 
@@ -2390,7 +2402,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         return sourceParametersReassignments.get( parameter.getName() );
     }
 
-    private boolean needsPresenceCheck(Parameter parameter) {
+    private boolean needsPresenceCheck(Parameter parameter, boolean constructorMappings) {
         if ( !presenceChecksByParameter.containsKey( parameter.getName() ) ) {
             return false;
         }
@@ -2399,13 +2411,12 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return false;
         }
 
-        List<PropertyMapping> mappings = propertyMappingsByParameter( parameter );
-        if ( mappings.size() == 1 && doesNotNeedPresenceCheckForSourceParameter( mappings.get( 0 ) ) ) {
-            return false;
-        }
-
-        mappings = constructorPropertyMappingsByParameter( parameter );
-
+        // Constructor and property mappings are generated in separate blocks, each with its own
+        // presence check. A single mapping that checks the source parameter itself only makes the
+        // check redundant for its own block, not for the other one.
+        List<PropertyMapping> mappings = constructorMappings
+            ? constructorPropertyMappingsByParameter( parameter )
+            : propertyMappingsByParameter( parameter );
         if ( mappings.size() == 1 && doesNotNeedPresenceCheckForSourceParameter( mappings.get( 0 ) ) ) {
             return false;
         }
