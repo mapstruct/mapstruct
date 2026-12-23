@@ -16,6 +16,7 @@
 * Generated code does not compile when a mapping method returns a supertype of the wrapper of a primitive target, e.g. `Number` for `int` (#3432)
 * Generic bounds ignored for wildcard source types with an explicit `@Mapping` (#2947)
 * Internal error (`ClassCastException`) when a mapped bean declares an `equals` overload with a primitive or array parameter, such as `equals(int)` (#4182)
+* `NullPointerException` when a constructor argument and a target property use the same null source parameter (#4180)
 
 ### Documentation
 
