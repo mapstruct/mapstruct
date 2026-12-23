@@ -594,8 +594,23 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             Type sourceType = typeFactory.getType( subclassMappingOptions.getSource() );
             Type targetType = typeFactory.getType( subclassMappingOptions.getTarget() );
 
+            String sourceArgument = null;
+            List<Parameter> params = method.getSourceParameters();
+            for ( int i = params.size() - 1; i >= 0; i-- ) {
+                Parameter parameter = params.get( i );
+                if ( ctx.getTypeUtils().isAssignable(
+                        sourceType.getTypeMirror(), parameter.getType().getTypeMirror() ) ) {
+                    sourceArgument = parameter.getName();
+                    break;
+                }
+            }
+            if ( sourceArgument == null ) {
+                throw new IllegalStateException( "Method " + method + " has no source parameter for subclass type "
+                        + sourceType );
+            }
+
             SourceRHS rightHandSide = new SourceRHS(
-                "subclassMapping",
+                "(" + sourceType.createReferenceName() + ") " + sourceArgument,
                 sourceType,
                 Collections.emptySet(),
                 "SubclassMapping for " + sourceType.getFullyQualifiedName(),
@@ -621,18 +636,6 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                                                 sourceType,
                                                 TypeInstance.of( targetType, method.getReturnTypeNullability() ),
                                                 mappingReferences ) );
-            String sourceArgument = null;
-            for ( Parameter parameter : method.getSourceParameters() ) {
-                if ( ctx
-                    .getTypeUtils()
-                    .isAssignable( sourceType.getTypeMirror(), parameter.getType().getTypeMirror() ) ) {
-                    sourceArgument = parameter.getName();
-                    if ( assignment != null ) {
-                        assignment.setSourceLocalVarName(
-                            "(" + sourceType.createReferenceName() + ") " + sourceArgument );
-                    }
-                }
-            }
             return new SubclassMapping( sourceType, sourceArgument, targetType, assignment );
         }
 
