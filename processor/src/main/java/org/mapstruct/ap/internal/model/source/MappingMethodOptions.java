@@ -385,12 +385,14 @@ public class MappingMethodOptions {
      * @return a MappingMethodOptions without SubclassMappingOptions or SubclassValidator.
      */
     public static MappingMethodOptions getForgedMethodInheritedOptions(MappingMethodOptions options) {
+        // Forged container methods should inherit the bean's mapping control before the mapper defaults.
+        BeanMappingOptions beanMapping = BeanMappingOptions.forForgedMethods( options.beanMapping );
         return new MappingMethodOptions(
             options.mapper,
             options.mappings,
-            options.iterableMapping,
-            options.mapMapping,
-            BeanMappingOptions.forForgedMethods( options.beanMapping ),
+            options.iterableMapping.forForgedMethods( beanMapping ),
+            options.mapMapping.forForgedMethods( beanMapping ),
+            beanMapping,
             options.enumMappingOptions,
             options.valueMappings,
             Collections.emptySet(),

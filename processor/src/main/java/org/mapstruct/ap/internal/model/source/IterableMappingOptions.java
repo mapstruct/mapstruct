@@ -87,6 +87,10 @@ public class IterableMappingOptions extends DelegatingOptions {
         this.iterableMapping = iterableMapping;
     }
 
+    IterableMappingOptions forForgedMethods(BeanMappingOptions beanMapping) {
+        return new IterableMappingOptions( formattingParameters, selectionParameters, iterableMapping, beanMapping );
+    }
+
     public SelectionParameters getSelectionParameters() {
         return selectionParameters;
     }

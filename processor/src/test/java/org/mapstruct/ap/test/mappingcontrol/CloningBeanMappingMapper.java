@@ -18,4 +18,7 @@ public interface CloningBeanMappingMapper {
     @BeanMapping(mappingControl = DeepClone.class)
     FridgeDTO clone(FridgeDTO in);
 
+    @BeanMapping(mappingControl = DeepClone.class)
+    CustomerDto clone(CustomerDto in);
+
 }

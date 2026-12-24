@@ -84,6 +84,37 @@ public class MappingControlTest {
         assertThat( out.getShelve().getCoolBeer().getBeerCount() ).isEqualTo( "5" );
     }
 
+    @ProcessorTest
+    @IssueKey("3516")
+    @WithClasses(CloningBeanMappingMapper.class)
+    public void shouldDeepCloneListElementsViaBeanMapping() {
+        CustomerDto customer = new CustomerDto();
+        OrderItemDto order = new OrderItemDto();
+        order.setName( "Table" );
+        customer.setOrders( Collections.singletonList( order ) );
+
+        CustomerDto copy = CloningBeanMappingMapper.INSTANCE.clone( customer );
+        order.setName( "Chair" );
+
+        assertThat( copy.getOrders().get( 0 ).getName() ).isEqualTo( "Table" );
+    }
+
+    @ProcessorTest
+    @IssueKey("3516")
+    @WithClasses(CloningBeanMappingMapper.class)
+    public void shouldDeepCloneMapEntriesViaBeanMapping() {
+        CustomerDto customer = new CustomerDto();
+        OrderItemKeyDto key = new OrderItemKeyDto();
+        OrderItemDto order = new OrderItemDto();
+        customer.setStock( Collections.singletonMap( key, order ) );
+
+        CustomerDto copy = CloningBeanMappingMapper.INSTANCE.clone( customer );
+
+        Map.Entry<OrderItemKeyDto, OrderItemDto> entry = copy.getStock().entrySet().iterator().next();
+        assertThat( entry.getKey() ).isNotSameAs( key );
+        assertThat( entry.getValue() ).isNotSameAs( order );
+    }
+
     /**
      * Test the deep cloning annotation with lists
      */

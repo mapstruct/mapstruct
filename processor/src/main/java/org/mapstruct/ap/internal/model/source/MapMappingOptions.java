@@ -122,6 +122,11 @@ public class MapMappingOptions extends DelegatingOptions {
         this.mapMapping = mapMapping;
     }
 
+    MapMappingOptions forForgedMethods(BeanMappingOptions beanMapping) {
+        return new MapMappingOptions( keyFormattingParameters, keySelectionParameters,
+            valueFormattingParameters, valueSelectionParameters, mapMapping, beanMapping );
+    }
+
     public FormattingParameters getKeyFormattingParameters() {
         return keyFormattingParameters;
     }

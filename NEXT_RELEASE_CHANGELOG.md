@@ -9,6 +9,7 @@
 
 ### Bugs
 
+* `@BeanMapping(mappingControl = DeepClone.class)` copies collection elements and map entries by reference (#3516)
 * `NullValuePropertyMappingStrategy` not applied to collection and map properties in update methods with `NullValueCheckStrategy#ALWAYS` (#3390)
 * `@Condition` applied to the wrong source parameter in mapping methods with multiple source parameters (#4037)
 * `@Condition` for a shared supertype applied to the source parameter instead of the property (#3209)
