@@ -65,6 +65,12 @@ Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing value.
 In methods with several source parameters, an iterable (from a java package) or stream source parameter was not mapped to the target property with the same name if one of its own properties, e.g. `Collection#isEmpty`, was implicitly mapped to another target property.
 Now both are mapped. Use `@Mapping(target = "items", ignore = true)` to keep such a target property unmapped.
 
+#### A `locale` that is not a well-formed language tag is reported as an error (#3628)
+
+The `locale` of `@Mapping`, `@IterableMapping` and `@MapMapping` is passed to `Locale#forLanguageTag`, which silently uses the root locale for a language tag that is not well-formed, e.g. `de_CH`.
+Now such a `locale` is reported as an error, and surrounding whitespace, e.g. in `"de "`, is removed with a warning.
+Use the IETF BCP 47 form of the language tag, e.g. `de-CH`.
+
 ### Previous Release Notes
 
 * [1.7.0.RC1](https://github.com/mapstruct/mapstruct/releases/tag/1.7.0.RC1)
