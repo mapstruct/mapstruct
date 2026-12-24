@@ -6,6 +6,7 @@
 * Support map keys that contain dots in `Mapping#source` by escaping the dot, e.g. `source = "a\\.b"` (#3066)
 * Support mapping a single iterable or stream source parameter to a property of a bean (#3342)
 * Speed up the resolution of generic mapping methods for types with deep hierarchies (#3435)
+* Support the special floating point values `NaN`, `POSITIVE_INFINITY`, `NEGATIVE_INFINITY`, `MAX_VALUE` and `MIN_VALUE` in `Mapping#constant` and `Mapping#defaultValue` (#1471)
 
 ### Bugs
 
@@ -48,3 +49,8 @@ Use `NullValuePropertyMappingStrategy#IGNORE` to keep the existing value.
 
 In methods with several source parameters, an iterable (from a java package) or stream source parameter was not mapped to the target property with the same name if one of its own properties, e.g. `Collection#isEmpty`, was implicitly mapped to another target property.
 Now both are mapped. Use `@Mapping(target = "items", ignore = true)` to keep such a target property unmapped.
+
+#### Special floating point values in constants and default values are no longer passed to `String` mapping methods as is (#1471)
+
+A constant or default value `POSITIVE_INFINITY`, `NEGATIVE_INFINITY`, `MAX_VALUE` or `MIN_VALUE` for a `float` or `double` target property was not a valid literal and was passed as is to a matching mapping method, e.g. `double parse(String value)`.
+Now the value from `Float` or `Double` is used, like for any other valid literal: it is assigned directly, or converted to a `String` first if a qualified mapping method takes a `String`.

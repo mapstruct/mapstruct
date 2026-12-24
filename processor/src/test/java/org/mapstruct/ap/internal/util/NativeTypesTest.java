@@ -7,6 +7,7 @@ package org.mapstruct.ap.internal.util;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Arrays;
 
 import org.junit.jupiter.api.Test;
 
@@ -344,6 +345,24 @@ public class NativeTypesTest {
     @Test
     public void testNonSupportedPrimitiveType() {
         assertThat( getLiteral( void.class.getCanonicalName(), "0xFFFF_FFFF_FFFF" ) ).isNull();
+    }
+
+    @Test
+    public void testSpecialFloatingPointValues() {
+        for ( String value : Arrays.asList(
+            "NaN", "POSITIVE_INFINITY", "NEGATIVE_INFINITY", "MAX_VALUE", "MIN_VALUE" ) ) {
+            assertThat( getLiteral( double.class.getCanonicalName(), value ) ).isEqualTo( double.class );
+            assertThat( getLiteral( Double.class.getCanonicalName(), value ) ).isEqualTo( double.class );
+            assertThat( getLiteral( float.class.getCanonicalName(), value ) ).isEqualTo( float.class );
+            assertThat( getLiteral( Float.class.getCanonicalName(), value ) ).isEqualTo( float.class );
+            assertThat( getLiteral( int.class.getCanonicalName(), value ) ).isNull();
+        }
+
+        // only the exact names are supported
+        for ( String value : Arrays.asList( "-NaN", "+NaN", "NaNd", "NaNf", "Infinity", "-MAX_VALUE" ) ) {
+            assertThat( getLiteral( double.class.getCanonicalName(), value ) ).isNull();
+            assertThat( getLiteral( float.class.getCanonicalName(), value ) ).isNull();
+        }
     }
 
     private static Class<?> getLiteral(String className, String literal) {
