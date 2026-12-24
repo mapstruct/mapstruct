@@ -76,7 +76,8 @@ public abstract class AbstractMappingMethodBuilder<B extends AbstractMappingMeth
         return forgeMapping( sourceRHS,
                 TypeInstance.of( sourceType, sourceRHS.getSourceNullability() ),
                 targetType,
-                ForgedMethod::forElementMapping );
+                ForgedMethod::forElementMapping,
+                sourceType.isCollectionType() && targetType.getType().isCollectionType() );
     }
 
     Assignment forgeSubclassMapping(SourceRHS sourceRHS, Type sourceType, TypeInstance targetType,
@@ -85,12 +86,15 @@ public abstract class AbstractMappingMethodBuilder<B extends AbstractMappingMeth
             sourceRHS,
             TypeInstance.of( sourceType, Nullability.hardcodedNullability( Nullability.NullabilityState.NON_NULL ) ),
             targetType,
-            ForgeMethodCreator.forSubclassMapping( mappingReferences ) );
+            ForgeMethodCreator.forSubclassMapping( mappingReferences ), false );
     }
 
     private Assignment forgeMapping(SourceRHS sourceRHS, TypeInstance sourceType, TypeInstance targetType,
-                                   ForgeMethodCreator forgeMethodCreator) {
-        if ( !canGenerateAutoSubMappingBetween( sourceType.getType(), targetType.getType() ) ) {
+                                   ForgeMethodCreator forgeMethodCreator, boolean nestedCollection) {
+        // Nested collections need an iterable mapping even when the collection types are excluded
+        // from automatic bean sub-mapping (e.g. java.util.List).
+        if ( nestedCollection ? method.getOptions().getMapper().isDisableSubMappingMethodsGeneration()
+            : !canGenerateAutoSubMappingBetween( sourceType.getType(), targetType.getType() ) ) {
             return null;
         }
 
@@ -114,8 +118,16 @@ public abstract class AbstractMappingMethodBuilder<B extends AbstractMappingMeth
             forgeMethodCreator.createMethod( name, sourceType, targetType,
                     method,
                     description, true,
-                    ForgedMethod.NEVER_RETURN_DEFAULT
+                    nestedCollection ? options -> options.getIterableMapping().getNullValueMappingStrategy()
+                        .isReturnDefault() : ForgedMethod.NEVER_RETURN_DEFAULT
             );
+
+        if ( nestedCollection ) {
+            return getOrCreateForgedAssignment( sourceRHS, forgedMethod, () -> new IterableMappingMethod.Builder()
+                .mappingContext( ctx )
+                .method( forgedMethod )
+                .build() );
+        }
 
         return createForgedAssignment( sourceRHS, forgedMethod );
     }
