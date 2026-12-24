@@ -77,6 +77,12 @@ public class TypeSelector implements MethodSelector {
             !selectedMethod.matches( extractTypes( parameterAssignments ), returnType )
         );
 
+        if ( isPropertyPresenceCheck( context ) ) {
+            // a presence check method for a property can only use a source parameter in addition to the property
+            // value, otherwise it would check the source parameter instead of the property
+            matchingParameterAssignmentVariants.removeIf( TypeSelector::usesSourceParameterWithoutSourceProperty );
+        }
+
         if ( matchingParameterAssignmentVariants.isEmpty() ) {
             // no matching variants found
             return null;
@@ -117,6 +123,25 @@ public class TypeSelector implements MethodSelector {
         // -> we can use the first variant that is left (that should also be the only one)
         selectedMethodInfo.setParameterBindings( first( matchingParameterAssignmentVariants ) );
         return selectedMethodInfo;
+    }
+
+    private static boolean isPropertyPresenceCheck(SelectionContext context) {
+        SelectionCriteria criteria = context.getSelectionCriteria();
+        return criteria.isPresenceCheckRequired() && criteria.getSourceRHS() != null;
+    }
+
+    private static boolean usesSourceParameterWithoutSourceProperty(List<ParameterBinding> parameterBindings) {
+        boolean usesSourceParameter = false;
+        for ( ParameterBinding parameterBinding : parameterBindings ) {
+            if ( parameterBinding.isForSourceRhs() ) {
+                return false;
+            }
+            if ( parameterBinding.isSourceParameter() && !parameterBinding.isMappingContext()
+                && !parameterBinding.isMappingTarget() ) {
+                usesSourceParameter = true;
+            }
+        }
+        return usesSourceParameter;
     }
 
     /**

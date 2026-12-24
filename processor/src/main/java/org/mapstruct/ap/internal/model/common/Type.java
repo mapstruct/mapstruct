@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -370,6 +371,14 @@ public class Type extends ModelElement implements Comparable<Type> {
         return isIterableType() || isStreamType();
     }
 
+    /**
+     * @return {@code true} if this type is a {@link java.util.stream.Stream}, or an iterable from a {@code java}
+     * package, i.e. a container of elements and not a bean that happens to be iterable
+     */
+    public boolean isStreamOrIterableFromJavaStdLib() {
+        return isStreamType() || ( isIterableType() && isJavaLangType() );
+    }
+
     public boolean isCollectionType() {
         return isCollectionType;
     }
@@ -545,7 +554,7 @@ public class Type extends ModelElement implements Comparable<Type> {
             result.addAll( parameter.getImportTypes() );
         }
 
-        if ( ( hasExtendsBound() || hasSuperBound() ) && getTypeBound() != null ) {
+        if ( hasTypeBound() ) {
             result.addAll( getTypeBound().getImportTypes() );
         }
 
@@ -1014,7 +1023,7 @@ public class Type extends ModelElement implements Comparable<Type> {
 
     private Type determinePreferredType(Accessor readAccessor) {
         if ( readAccessor != null ) {
-            return typeFactory.getReturnType( (DeclaredType) typeMirror, readAccessor );
+            return typeFactory.getReturnType( readAccessor );
         }
         return null;
     }
@@ -1026,7 +1035,7 @@ public class Type extends ModelElement implements Comparable<Type> {
         }
         else if ( candidate.getAccessorType() == AccessorType.GETTER
                         || candidate.getAccessorType().isFieldAssignment() ) {
-            return typeFactory.getReturnType( (DeclaredType) typeMirror, candidate );
+            return typeFactory.getReturnType( candidate );
         }
         return null;
     }
@@ -1481,6 +1490,10 @@ public class Type extends ModelElement implements Comparable<Type> {
         return boundingBase;
     }
 
+    public boolean hasTypeBound() {
+        return (hasExtendsBound() || hasSuperBound()) &&  getTypeBound() != null;
+    }
+
     public List<Type> getTypeBounds() {
         if ( this.boundTypes != null ) {
             return boundTypes;
@@ -1732,7 +1745,7 @@ public class Type extends ModelElement implements Comparable<Type> {
     }
 
     public boolean isWildCardBoundByTypeVar() {
-        return ( hasExtendsBound() || hasSuperBound() ) && getTypeBound().isTypeVar();
+        return hasTypeBound() && getTypeBound().isTypeVar();
     }
 
     public boolean isArrayTypeVar() {
@@ -1744,6 +1757,7 @@ public class Type extends ModelElement implements Comparable<Type> {
         private final TypeFactory typeFactory;
         private final Type typeToMatch;
         private final TypeUtils types;
+        private final Map<TypePair, ResolvedPair> resolvedPairs = new HashMap<>();
 
         /**
          * @param typeFactory factory
@@ -1806,8 +1820,22 @@ public class Type extends ModelElement implements Comparable<Type> {
             return super.DEFAULT_VALUE;
         }
 
+        /**
+         * The same pair can be reached through many paths in the type hierarchies. Resolving it only once prevents
+         * the number of visits from growing exponentially with the depth of the hierarchies.
+         */
         @Override
         public ResolvedPair visitDeclared(DeclaredType parameterized, Type declared) {
+            TypePair pair = new TypePair( parameterized, declared );
+            ResolvedPair resolved = resolvedPairs.get( pair );
+            if ( resolved == null ) {
+                resolved = resolveDeclared( parameterized, declared );
+                resolvedPairs.put( pair, resolved );
+            }
+            return resolved;
+        }
+
+        private ResolvedPair resolveDeclared(DeclaredType parameterized, Type declared) {
 
             List<ResolvedPair> results = new ArrayList<>(  );
             if ( parameterized.getTypeArguments().isEmpty() ) {
@@ -1873,6 +1901,31 @@ public class Type extends ModelElement implements Comparable<Type> {
                                                                             .contentEquals( Object.class.getName() );
             }
             return false;
+        }
+
+        private class TypePair {
+
+            private final DeclaredType parameterized;
+            private final Type declared;
+
+            TypePair(DeclaredType parameterized, Type declared) {
+                this.parameterized = parameterized;
+                this.declared = declared;
+            }
+
+            @Override
+            public boolean equals(Object o) {
+                if ( !( o instanceof TypePair ) ) {
+                    return false;
+                }
+                TypePair that = (TypePair) o;
+                return types.isSameType( parameterized, that.parameterized ) && declared.equals( that.declared );
+            }
+
+            @Override
+            public int hashCode() {
+                return Objects.hash( parameterized.asElement(), declared );
+            }
         }
     }
 
@@ -1958,11 +2011,8 @@ public class Type extends ModelElement implements Comparable<Type> {
         if ( className == null ) {
             return null;
         }
-        String trimmedClassName = className;
-        while ( trimmedClassName.endsWith( "[]" ) ) {
-            trimmedClassName = trimmedClassName.substring( 0, trimmedClassName.length() - 2 );
-        }
-        return trimmedClassName;
+        int arrayPos = className.indexOf( '[' );
+        return arrayPos == -1 ? className : className.substring( 0, arrayPos );
     }
 
     private static String nameWithTopLevelTypeName(TypeElement element, String name) {

@@ -29,7 +29,7 @@ public class CaseEnumTransformationStrategy implements EnumTransformationStrateg
 
     @Override
     public String transform(String value, String configuration) {
-        switch ( configuration.toLowerCase() ) {
+        switch ( configuration.toLowerCase( Locale.ROOT ) ) {
             case UPPER:
                 return value.toUpperCase( Locale.ROOT );
             case LOWER:

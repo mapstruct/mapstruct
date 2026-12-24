@@ -46,7 +46,9 @@ public class ExistingInstanceSetterWrapperForCollectionsAndMaps
             thrownTypesToExclude,
             targetType,
             typeFactory,
-            fieldAssignment
+            fieldAssignment,
+            IGNORE, // the strategy is handled by the template of this wrapper
+            false
         );
         this.nvpms = nvpms;
         this.targetType = targetType;
@@ -57,6 +59,9 @@ public class ExistingInstanceSetterWrapperForCollectionsAndMaps
         Set<Type> imported = new HashSet<>( super.getImportTypes() );
         if ( isMapNullToDefault() && ( targetType.getImplementationType() != null ) ) {
             imported.addAll( getNewInstance().getImportTypes() );
+        }
+        if ( isMapNullToDefault() && isEnumSet() ) {
+            imported.addAll( targetType.getImportTypes() );
         }
         return imported;
     }

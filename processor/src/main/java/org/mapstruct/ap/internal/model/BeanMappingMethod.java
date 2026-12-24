@@ -595,8 +595,23 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             Type sourceType = typeFactory.getType( subclassMappingOptions.getSource() );
             Type targetType = typeFactory.getType( subclassMappingOptions.getTarget() );
 
+            String sourceArgument = null;
+            List<Parameter> params = method.getSourceParameters();
+            for ( int i = params.size() - 1; i >= 0; i-- ) {
+                Parameter parameter = params.get( i );
+                if ( ctx.getTypeUtils().isAssignable(
+                        sourceType.getTypeMirror(), parameter.getType().getTypeMirror() ) ) {
+                    sourceArgument = parameter.getName();
+                    break;
+                }
+            }
+            if ( sourceArgument == null ) {
+                throw new IllegalStateException( "Method " + method + " has no source parameter for subclass type "
+                        + sourceType );
+            }
+
             SourceRHS rightHandSide = new SourceRHS(
-                "subclassMapping",
+                "(" + sourceType.createReferenceName() + ") " + sourceArgument,
                 sourceType,
                 Collections.emptySet(),
                 "SubclassMapping for " + sourceType.getFullyQualifiedName(),
@@ -622,18 +637,6 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                                                 sourceType,
                                                 TypeInstance.of( targetType, method.getReturnTypeNullability() ),
                                                 mappingReferences ) );
-            String sourceArgument = null;
-            for ( Parameter parameter : method.getSourceParameters() ) {
-                if ( ctx
-                    .getTypeUtils()
-                    .isAssignable( sourceType.getTypeMirror(), parameter.getType().getTypeMirror() ) ) {
-                    sourceArgument = parameter.getName();
-                    if ( assignment != null ) {
-                        assignment.setSourceLocalVarName(
-                            "(" + sourceType.createReferenceName() + ") " + sourceArgument );
-                    }
-                }
-            }
             return new SubclassMapping( sourceType, sourceArgument, targetType, assignment );
         }
 
@@ -1786,7 +1789,11 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                     .options( method.getOptions().getBeanMapping() )
                     .build();
 
-                unprocessedSourceParameters.remove( sourceRef.getParameter() );
+                if ( !sourceRef.getParameter().getType().isStreamOrIterableFromJavaStdLib() ) {
+                    // Using a property of an iterable or stream, e.g. Collection#isEmpty, does not map its elements.
+                    // Therefore, the parameter itself can still be mapped
+                    unprocessedSourceParameters.remove( sourceRef.getParameter() );
+                }
 
                 if ( propertyMapping != null ) {
                     propertyMappings.add( propertyMapping );
@@ -1876,8 +1883,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 PresenceCheckAccessor sourcePresenceChecker =
                     sourceParameterType.getPresenceChecker( targetPropertyName );
 
-                DeclaredType declaredSourceType = (DeclaredType) sourceParameterType.getTypeMirror();
-                Type returnType = ctx.getTypeFactory().getReturnType( declaredSourceType, sourceReadAccessor );
+                Type returnType = ctx.getTypeFactory().getReturnType( sourceReadAccessor );
                 sourceRef = new SourceReference.BuilderFromProperty().sourceParameter( sourceParameterToUse )
                                                                      .type( returnType )
                                                                      .readAccessor( sourceReadAccessor )
@@ -2098,6 +2104,15 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         private void reportErrorForUnusedSourceParameters() {
             for ( Parameter sourceParameter : unprocessedSourceParameters ) {
                 Type parameterType = sourceParameter.getType();
+                if ( method instanceof SourceMethod && method.getSourceParameters().size() == 1
+                    && parameterType.isStreamOrIterableFromJavaStdLib() ) {
+                    ctx.getMessager()
+                        .printMessage(
+                            method.getExecutable(),
+                            Message.BEANMAPPING_ITERABLE_SOURCE_PARAMETER_NOT_MAPPED,
+                            sourceParameter.getName()
+                        );
+                }
                 if ( parameterType.isMapType() ) {
                     // We are only going to output a warning for the source parameter if it was unused
                     // i.e. the intention of the user was most likely to use it as a mapping from Bean to Map
@@ -2245,21 +2260,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
     }
 
     private List<PropertyMappingGroup> createPropertyMappingGroups(Collection<String> existingVariableNames) {
-        List<PropertyMappingGroup> groups = new ArrayList<>();
         if ( propertyMappings.stream().allMatch( mapping -> mapping.getDependsOn().isEmpty() ) ) {
-            // Keep the usual parameter order, followed by constants and expressions.
-            List<Parameter> sources = getSourceParametersNeedingPresenceCheck();
-            sources.addAll( getSourceParametersNotNeedingPresenceCheck() );
-            for ( Parameter source : sources ) {
-                List<PropertyMapping> mappings = propertyMappingsByParameter( source );
-                if ( !mappings.isEmpty() ) {
-                    groups.add( new PropertyMappingGroup( source, getSetterPresenceCheck( source ), mappings ) );
-                }
-            }
-            if ( !constantMappings.isEmpty() ) {
-                groups.add( new PropertyMappingGroup( null, null, constantMappings ) );
-            }
-            return groups;
+            return PropertyMappingGroup.inParameterOrder( this, constantMappings );
         }
 
         // A single source covered by the guard clause can be unwrapped once for all assignments.
@@ -2274,7 +2276,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             this::getSetterPresenceCheck, existingVariableNames );
     }
 
-    private PresenceCheck getSetterPresenceCheck(Parameter source) {
+    PresenceCheck getSetterPresenceCheck(Parameter source) {
         boolean check = getSourceParameters().size() == 1 ? isMapNullToDefault() : needsPresenceCheck( source );
         return check ? getPresenceCheckByParameter( source ) : null;
     }

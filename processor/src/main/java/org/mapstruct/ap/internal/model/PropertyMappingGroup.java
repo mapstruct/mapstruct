@@ -34,6 +34,22 @@ public class PropertyMappingGroup {
         this.mappings = mappings;
     }
 
+    static List<PropertyMappingGroup> inParameterOrder(BeanMappingMethod method, List<PropertyMapping> constants) {
+        List<PropertyMappingGroup> groups = new ArrayList<>();
+        List<Parameter> sources = method.getSourceParametersNeedingPresenceCheck();
+        sources.addAll( method.getSourceParametersNotNeedingPresenceCheck() );
+        for ( Parameter source : sources ) {
+            List<PropertyMapping> mappings = method.propertyMappingsByParameter( source );
+            if ( !mappings.isEmpty() ) {
+                groups.add( new PropertyMappingGroup( source, method.getSetterPresenceCheck( source ), mappings ) );
+            }
+        }
+        if ( !constants.isEmpty() ) {
+            groups.add( new PropertyMappingGroup( null, null, constants ) );
+        }
+        return groups;
+    }
+
     static List<PropertyMappingGroup> inDependencyOrder(List<PropertyMapping> mappings, List<Parameter> sources,
                                                        Function<Parameter, PresenceCheck> presenceCheck,
                                                        Collection<String> existingVariableNames) {

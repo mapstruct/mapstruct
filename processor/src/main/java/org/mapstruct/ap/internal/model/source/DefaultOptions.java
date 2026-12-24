@@ -6,6 +6,7 @@
 package org.mapstruct.ap.internal.model.source;
 
 import java.util.Collections;
+import java.util.Locale;
 import java.util.Set;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
@@ -103,7 +104,7 @@ public class DefaultOptions extends DelegatingOptions {
     public InjectionStrategyGem getInjectionStrategy() {
         String defaultInjectionStrategy = options.getDefaultInjectionStrategy();
         if ( defaultInjectionStrategy != null ) {
-            return InjectionStrategyGem.valueOf( defaultInjectionStrategy.toUpperCase() );
+            return InjectionStrategyGem.valueOf( defaultInjectionStrategy.toUpperCase( Locale.ROOT ) );
         }
         return InjectionStrategyGem.valueOf( mapper.injectionStrategy().getDefaultValue() );
     }

@@ -769,6 +769,7 @@ public class PropertyMapping extends ModelElement {
                 .assignment( rhs )
                 .nullValueCheckStrategy( hasDefaultValueOrDefaultExpression() ? ALWAYS : nvcs )
                 .nullValuePropertyMappingStrategy( nvpms )
+                .mustCastForNull( hasTwoOrMoreSettersWithName() )
                 .build();
         }
 
