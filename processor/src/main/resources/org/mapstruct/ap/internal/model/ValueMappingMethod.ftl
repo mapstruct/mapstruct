@@ -73,7 +73,7 @@
     <#if sourceParameter.type.enumType>
         ${source}<#t>
     <#elseif sourceParameter.type.string>
-        "${source}"<#t>
+        "${source?j_string}"<#t>
     </#if>
 </#macro>
 <#macro writeTarget target="">
@@ -81,7 +81,7 @@
         <#if returnType.enumType>
             <@includeModel object=returnType/>.${target}<#t>
         <#elseif returnType.string>
-            "${target}"<#t>
+            "${target?j_string}"<#t>
         </#if>
     <#else>
         null<#t>
