@@ -141,6 +141,8 @@ In the case that the `Fruit` is an abstract class or an interface, you would get
 To allow mappings for abstract classes or interfaces you need to set the `subclassExhaustiveStrategy` to `RUNTIME_EXCEPTION`, you can do this at the `@MapperConfig`, `@Mapper` or `@BeanMapping` annotations. If you then pass a `GrapeDto` an `IllegalArgumentException` will be thrown because it is unknown how to map a `GrapeDto`.
 Adding the missing (`@SubclassMapping`) for it will fix that.
 
+The `subclassExhaustiveStrategy` is not needed if there is a `@SubclassMapping` for the only source parameter's own type, e.g. `@SubclassMapping( source = FruitDto.class, target = OtherFruit.class )`, as it is used for every `FruitDto` that is not mapped by another `@SubclassMapping`. It needs to be the last one.
+
 The exception that is thrown can be changed with `subclassExhaustiveException`, which can also be set at the `@MapperConfig`, `@Mapper` or `@BeanMapping` annotations.
 The exception class needs a constructor that takes the exception message as a single `String` argument.
 

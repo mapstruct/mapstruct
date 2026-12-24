@@ -642,7 +642,26 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         private boolean isAbstractReturnTypeAllowed() {
             return !method.getOptions().getSubclassMappings().isEmpty()
                 && ( method.getOptions().getBeanMapping().getSubclassExhaustiveStrategy().isAbstractReturnTypeAllowed()
-                    || isCorrectlySealed() );
+                    || isCorrectlySealed()
+                    || hasSubclassMappingForSourceType() );
+        }
+
+        /**
+         * Checks if there is a subclass mapping for the source type of the method itself. All source objects are mapped
+         * by one of the subclass mappings then.
+         * <p>
+         * This can't be guaranteed for several source parameters, as the one that is used for the subclass mapping can
+         * be {@code null}.
+         */
+        private boolean hasSubclassMappingForSourceType() {
+            if ( method.getSourceParameters().size() != 1 ) {
+                return false;
+            }
+            TypeMirror mappingSourceType = method.getMappingSourceType().getTypeMirror();
+            return method.getOptions()
+                .getSubclassMappings()
+                .stream()
+                .anyMatch( option -> ctx.getTypeUtils().isAssignable( mappingSourceType, option.getSource() ) );
         }
 
         private boolean isCorrectlySealed() {
