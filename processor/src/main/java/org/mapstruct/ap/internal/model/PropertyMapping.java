@@ -1171,6 +1171,9 @@ public class PropertyMapping extends ModelElement {
                 constantExpression = "\"" + constantExpression + "\"";
                 baseForLiteral = String.class;
             }
+            else {
+                constantExpression = NativeTypes.getLiteralExpression( baseForLiteral, constantExpression );
+            }
             Type sourceType = ctx.getTypeFactory().getTypeForLiteral( baseForLiteral );
 
             SelectionCriteria criteria = SelectionCriteria.forMappingMethods( selectionParameters,

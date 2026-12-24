@@ -221,6 +221,8 @@ public @interface Mapping {
      * <li>primitive or boxed (e.g. {@code java.lang.Long}).
      * <p>
      * MapStruct checks whether the primitive can be assigned as valid literal to the primitive or boxed type.
+     * For {@code float} and {@code double} the special values {@code NaN}, {@code POSITIVE_INFINITY},
+     * {@code NEGATIVE_INFINITY}, {@code MAX_VALUE} and {@code MIN_VALUE} can be used as well.
      * </p>
      * <ul>
      * <li>
@@ -441,6 +443,8 @@ public @interface Mapping {
      * <li>primitive or boxed (e.g. {@code java.lang.Long}).
      * <p>
      * MapStruct checks whether the primitive can be assigned as valid literal to the primitive or boxed type.
+     * For {@code float} and {@code double} the special values {@code NaN}, {@code POSITIVE_INFINITY},
+     * {@code NEGATIVE_INFINITY}, {@code MAX_VALUE} and {@code MIN_VALUE} can be used as well.
      * </p>
      * <ul>
      * <li>

@@ -7,6 +7,7 @@ package org.mapstruct.ap.internal.util;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -30,6 +31,12 @@ public class NativeTypes {
     private static final Map<String, LiteralAnalyzer> ANALYZERS;
 
     private static final Map<String, Integer> NARROWING_LUT;
+
+    /**
+     * The special values that are defined as constants in both {@link Double} and {@link Float}.
+     */
+    private static final Set<String> SPECIAL_FLOATING_POINT_VALUES = Collections.unmodifiableSet( new HashSet<>(
+        Arrays.asList( "NaN", "POSITIVE_INFINITY", "NEGATIVE_INFINITY", "MAX_VALUE", "MIN_VALUE" ) ) );
 
     private static final Pattern PTRN_HEX = Pattern.compile( "^0[x|X].*" );
     private static final Pattern PTRN_OCT = Pattern.compile( "^0_*[0-7].*" );
@@ -266,6 +273,10 @@ public class NativeTypes {
 
         @Override
         public void validate(String s) {
+            if ( SPECIAL_FLOATING_POINT_VALUES.contains( s ) ) {
+                return;
+            }
+
             NumberRepresentation br = new NumberRepresentation( s, false, false, false ) {
 
                 @Override
@@ -276,6 +287,9 @@ public class NativeTypes {
                     }
                     if ( Double.isInfinite( d ) ) {
                         throw new NumberFormatException( "infinitive is not allowed" );
+                    }
+                    if ( Double.isNaN( d ) ) {
+                        throw new NumberFormatException( "NaN is only allowed without a sign or suffix" );
                     }
                 }
             };
@@ -293,6 +307,9 @@ public class NativeTypes {
 
         @Override
         public void validate(String s) {
+            if ( SPECIAL_FLOATING_POINT_VALUES.contains( s ) ) {
+                return;
+            }
 
             NumberRepresentation br = new NumberRepresentation( s, false, false, true ) {
                 @Override
@@ -303,6 +320,9 @@ public class NativeTypes {
                     }
                     if ( Float.isInfinite( f ) ) {
                         throw new NumberFormatException( "infinitive is not allowed" );
+                    }
+                    if ( Float.isNaN( f ) ) {
+                        throw new NumberFormatException( "NaN is only allowed without a sign or suffix" );
                     }
                 }
             };
@@ -505,6 +525,22 @@ public class NativeTypes {
         else {
             return NUMBER_TYPES.contains( clazz );
         }
+    }
+
+    /**
+     * Returns the Java expression for the given literal. This is the literal itself, except for the special floating
+     * point values, such as {@code NaN}, which are only available as constants in {@link Double} and {@link Float}.
+     *
+     * @param literalType type of the literal, as returned by {@link #getLiteral(String, String)}
+     * @param literal the literal
+     * @return the expression to use for the literal in the generated code
+     */
+    public static String getLiteralExpression(Class<?> literalType, String literal) {
+        if ( ( literalType == double.class || literalType == float.class )
+            && SPECIAL_FLOATING_POINT_VALUES.contains( literal ) ) {
+            return getWrapperType( literalType ).getSimpleName() + "." + literal;
+        }
+        return literal;
     }
 
     /**
