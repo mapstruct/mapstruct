@@ -56,7 +56,13 @@ public class IterableMappingOptions extends DelegatingOptions {
             iterableMapping.mirror(),
             iterableMapping.dateFormat().getAnnotationValue(),
             method,
-            iterableMapping.locale().getValue()
+            FormattingLocale.resolve(
+                iterableMapping.locale().getValue(),
+                method,
+                iterableMapping.mirror(),
+                iterableMapping.locale().getAnnotationValue(),
+                messager
+            )
         );
 
         IterableMappingOptions options =

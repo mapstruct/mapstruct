@@ -1,0 +1,27 @@
+/*
+ * Copyright MapStruct Authors.
+ *
+ * Licensed under the Apache License version 2.0, available at http://www.apache.org/licenses/LICENSE-2.0
+ */
+package org.mapstruct.ap.test.conversion.numbers.locale;
+
+import java.util.List;
+import java.util.Map;
+
+import org.mapstruct.IterableMapping;
+import org.mapstruct.MapMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+
+@Mapper
+public interface ErroneousLocaleMapper {
+
+    @Mapping(target = "price", numberFormat = "#,##0.00", locale = "de_CH")
+    Target map(Source source);
+
+    @IterableMapping(numberFormat = "#,##0.00", locale = "de@CH")
+    List<String> map(List<Double> prices);
+
+    @MapMapping(keyNumberFormat = "#,##0.00", locale = "de CH")
+    Map<String, String> map(Map<Double, Double> prices);
+}

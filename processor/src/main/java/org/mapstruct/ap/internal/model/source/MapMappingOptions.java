@@ -47,7 +47,13 @@ public class MapMappingOptions extends DelegatingOptions {
             return options;
         }
 
-        String locale = mapMapping.locale().getValue();
+        String locale = FormattingLocale.resolve(
+            mapMapping.locale().getValue(),
+            method,
+            mapMapping.mirror(),
+            mapMapping.locale().getAnnotationValue(),
+            messager
+        );
 
         SelectionParameters keySelection = new SelectionParameters(
             mapMapping.keyQualifiedBy().get(),
