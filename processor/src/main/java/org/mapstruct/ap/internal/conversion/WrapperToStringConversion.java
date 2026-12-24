@@ -121,7 +121,7 @@ public class WrapperToStringConversion extends AbstractNumberToStringConversion 
                     .append( locale( conversionContext ) )
                     .append( ".forLanguageTag( \"" )
                     .append( conversionContext.getLocale() )
-                    .append( " \" ) )" );
+                    .append( "\" ) )" );
             }
         }
 
