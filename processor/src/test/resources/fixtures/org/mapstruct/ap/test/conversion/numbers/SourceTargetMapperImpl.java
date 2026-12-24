@@ -71,28 +71,28 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
 
         Target target = new Target();
 
-        target.setI( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getI() ) );
+        target.setI( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getI() ) );
         if ( source.getIi() != null ) {
-            target.setIi( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getIi() ) );
+            target.setIi( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getIi() ) );
         }
-        target.setD( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getD() ) );
+        target.setD( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getD() ) );
         if ( source.getDd() != null ) {
-            target.setDd( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getDd() ) );
+            target.setDd( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getDd() ) );
         }
-        target.setF( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getF() ) );
+        target.setF( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getF() ) );
         if ( source.getFf() != null ) {
-            target.setFf( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getFf() ) );
+            target.setFf( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getFf() ) );
         }
-        target.setL( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getL() ) );
+        target.setL( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getL() ) );
         if ( source.getLl() != null ) {
-            target.setLl( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getLl() ) );
+            target.setLl( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getLl() ) );
         }
-        target.setB( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getB() ) );
+        target.setB( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getB() ) );
         if ( source.getBb() != null ) {
-            target.setBb( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getBb() ) );
+            target.setBb( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getBb() ) );
         }
-        target.setComplex1( new DecimalFormat( "##0.##E0", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getComplex1() ) );
-        target.setComplex2( new DecimalFormat( "$#.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).format( source.getComplex2() ) );
+        target.setComplex1( new DecimalFormat( "##0.##E0", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getComplex1() ) );
+        target.setComplex2( new DecimalFormat( "$#.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).format( source.getComplex2() ) );
         if ( source.getBigDecimal1() != null ) {
             target.setBigDecimal1( createDecimalFormatWithLocale( "#0.#E0", Locale.forLanguageTag( "ru" ) ).format( source.getBigDecimal1() ) );
         }
@@ -237,7 +237,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
 
         try {
             if ( target.getI() != null ) {
-                source.setI( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getI() ).intValue() );
+                source.setI( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getI() ).intValue() );
             }
         }
         catch ( ParseException e ) {
@@ -245,7 +245,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getIi() != null ) {
-                source.setIi( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getIi() ).intValue() );
+                source.setIi( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getIi() ).intValue() );
             }
         }
         catch ( ParseException e ) {
@@ -253,7 +253,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getD() != null ) {
-                source.setD( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getD() ).doubleValue() );
+                source.setD( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getD() ).doubleValue() );
             }
         }
         catch ( ParseException e ) {
@@ -261,7 +261,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getDd() != null ) {
-                source.setDd( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getDd() ).doubleValue() );
+                source.setDd( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getDd() ).doubleValue() );
             }
         }
         catch ( ParseException e ) {
@@ -269,7 +269,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getF() != null ) {
-                source.setF( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getF() ).floatValue() );
+                source.setF( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getF() ).floatValue() );
             }
         }
         catch ( ParseException e ) {
@@ -277,7 +277,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getFf() != null ) {
-                source.setFf( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getFf() ).floatValue() );
+                source.setFf( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getFf() ).floatValue() );
             }
         }
         catch ( ParseException e ) {
@@ -285,7 +285,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getL() != null ) {
-                source.setL( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getL() ).longValue() );
+                source.setL( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getL() ).longValue() );
             }
         }
         catch ( ParseException e ) {
@@ -293,7 +293,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getLl() != null ) {
-                source.setLl( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getLl() ).longValue() );
+                source.setLl( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getLl() ).longValue() );
             }
         }
         catch ( ParseException e ) {
@@ -301,7 +301,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getB() != null ) {
-                source.setB( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getB() ).byteValue() );
+                source.setB( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getB() ).byteValue() );
             }
         }
         catch ( ParseException e ) {
@@ -309,7 +309,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getBb() != null ) {
-                source.setBb( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getBb() ).byteValue() );
+                source.setBb( new DecimalFormat( "##.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getBb() ).byteValue() );
             }
         }
         catch ( ParseException e ) {
@@ -317,7 +317,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getComplex1() != null ) {
-                source.setComplex1( new DecimalFormat( "##0.##E0", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getComplex1() ).doubleValue() );
+                source.setComplex1( new DecimalFormat( "##0.##E0", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getComplex1() ).doubleValue() );
             }
         }
         catch ( ParseException e ) {
@@ -325,7 +325,7 @@ public class SourceTargetMapperImpl implements SourceTargetMapper {
         }
         try {
             if ( target.getComplex2() != null ) {
-                source.setComplex2( new DecimalFormat( "$#.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru " ) ) ).parse( target.getComplex2() ).doubleValue() );
+                source.setComplex2( new DecimalFormat( "$#.00", DecimalFormatSymbols.getInstance( Locale.forLanguageTag( "ru" ) ) ).parse( target.getComplex2() ).doubleValue() );
             }
         }
         catch ( ParseException e ) {
