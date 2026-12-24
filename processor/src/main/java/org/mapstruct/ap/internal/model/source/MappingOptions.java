@@ -118,7 +118,13 @@ public class MappingOptions extends DelegatingOptions {
         String conditionExpression = getConditionExpression( mapping, method, messager );
         String dateFormat = mapping.dateFormat().getValue();
         String numberFormat = mapping.numberFormat().getValue();
-        String locale = mapping.locale().getValue();
+        String locale = FormattingLocale.resolve(
+            mapping.locale().getValue(),
+            method,
+            mapping.mirror(),
+            mapping.locale().getAnnotationValue(),
+            messager
+        );
 
         String defaultValue = mapping.defaultValue().getValue();
 

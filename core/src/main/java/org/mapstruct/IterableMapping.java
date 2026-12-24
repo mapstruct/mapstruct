@@ -90,7 +90,11 @@ public @interface IterableMapping {
     /**
      * Specifies the locale to be used when processing {@link #dateFormat()} or {@link #numberFormat()}.
      * <p>
-     * The locale should be a plain tag representing the language, such as "en" for English, "de" for German, etc.
+     * The locale must be an IETF BCP 47 language tag, such as "en" for English, "de" for German or "de-CH" for
+     * German as used in Switzerland, as accepted by {@link java.util.Locale#forLanguageTag(String)}. Surrounding
+     * whitespace is removed with a warning, and a language tag that is not well-formed, such as "de_CH", is reported
+     * as an error. An empty language tag stands for the root locale, as in
+     * {@link java.util.Locale#forLanguageTag(String)}.
      * <p>
      * If no locale is specified, the system's default locale will be used.
      *
