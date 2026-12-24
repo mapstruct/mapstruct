@@ -17,6 +17,7 @@ import javax.lang.model.element.TypeElement;
 import javax.tools.Diagnostic.Kind;
 
 import org.mapstruct.ap.internal.model.common.TypeFactory;
+import org.mapstruct.ap.internal.model.source.MapperOptions;
 import org.mapstruct.ap.internal.option.Options;
 import org.mapstruct.ap.internal.processor.ModelElementProcessor.ProcessorContext;
 import org.mapstruct.ap.internal.util.AccessorNamingUtils;
@@ -40,6 +41,7 @@ public class DefaultModelElementProcessorContext implements ProcessorContext {
     private final ProcessingEnvironment processingEnvironment;
     private final DelegatingMessager messager;
     private final Options options;
+    private final MapperOptions mapperOptions;
     private final TypeFactory typeFactory;
     private final VersionInformation versionInformation;
     private final TypeUtils delegatingTypes;
@@ -70,6 +72,7 @@ public class DefaultModelElementProcessorContext implements ProcessorContext {
             nullabilityResolver
         );
         this.options = options;
+        this.mapperOptions = MapperOptions.getInstanceOn( mapperElement, options, messager );
     }
 
     @Override
@@ -120,6 +123,11 @@ public class DefaultModelElementProcessorContext implements ProcessorContext {
     @Override
     public Options getOptions() {
         return options;
+    }
+
+    @Override
+    public MapperOptions getMapperOptions() {
+        return mapperOptions;
     }
 
     @Override

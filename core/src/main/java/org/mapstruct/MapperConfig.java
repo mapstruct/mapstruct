@@ -19,18 +19,16 @@ import static org.mapstruct.NullValueCheckStrategy.ON_IMPLICIT_CONVERSION;
 import static org.mapstruct.SubclassExhaustiveStrategy.COMPILE_ERROR;
 
 /**
- * Marks a class or interface as configuration source for generated mappers. This allows to share common configurations
- * between several mapper classes.
+ * Marks a class or interface as a shared configuration for mappers.
  * <p>
- * Generally, any settings given via {@link Mapper} take precedence over the settings given via the referenced
- * {@code MapperConfig}. The lists of referenced mappers given via {@link Mapper#uses()} and
- * {@link MapperConfig#uses()} will be merged.
+ * Settings specified on a {@link Mapper} take precedence over those in the referenced configuration. Each
+ * configuration in turn takes precedence over its {@linkplain #config() parent configuration}. The lists of
+ * referenced mappers and imports are merged.
  * <p>
- * Additionally, mapper configuration classes may declare one more <em>prototype mapping methods</em>. These methods are
- * not meant to be invoked themselves (no implementation will generated for mapper config classes), but serve as
- * configuration template for mapping methods declared by actual mapper classes. Depending on the configured
- * {@link #mappingInheritanceStrategy()}, the configuration can be inherited either explicitly using
- * {@link InheritConfiguration} or {@link InheritInverseConfiguration}, or automatically in case all source and target
+ * A configuration may declare <em>prototype mapping methods</em> to share annotations such as {@link Mapping}.
+ * Prototypes declared in parent configurations and Java supertypes are also available. Depending on the
+ * {@link #mappingInheritanceStrategy()}, mapping methods inherit their configuration explicitly via
+ * {@link InheritConfiguration} or {@link InheritInverseConfiguration}, or automatically if the source and target
  * types are assignable.
  * </p>
  *
@@ -165,6 +163,22 @@ public @interface MapperConfig {
      * @see #implementationName()
      */
     String implementationPackage() default "<PACKAGE_NAME>";
+
+    /**
+     * Specifies the parent configuration from which to inherit settings and prototype mapping methods.
+     * <p>
+     * Settings specified on this configuration take precedence over inherited settings. The lists of referenced
+     * mappers and imports are merged. The configuration chain must not contain cycles.
+     * <p>
+     * If this configuration also extends the parent with type arguments, e.g. {@code Parent<Source, Target>},
+     * MapStruct prefers the specialized prototype, including an override, when it applies to the declared
+     * mapping method types. Otherwise, the explicit {@code config} reference makes the parent prototype
+     * available with its erased parameter and return types. This applies to both forward and inverse inheritance.
+     *
+     * @return A class or interface annotated with {@link MapperConfig}, or {@code void.class} if none is specified.
+     * @since 1.7
+     */
+    Class<?> config() default void.class;
 
     /**
      * The strategy to be applied when propagating the value of collection-typed properties. By default, only JavaBeans

@@ -1,5 +1,7 @@
 ### Features
 
+* Allow a `@MapperConfig` to inherit settings and prototype mapping methods from another configuration via `@MapperConfig(config = ParentConfig.class)` (#263)
+
 ### Enhancements
 
 * Avoid redundant null check for a source parameter already covered by the method's null guard (#3133)

@@ -43,7 +43,7 @@ public abstract class AnnotationBasedComponentModelProcessor implements ModelEle
     public Mapper process(ProcessorContext context, TypeElement mapperTypeElement, Mapper mapper) {
         this.typeFactory = context.getTypeFactory();
 
-        MapperOptions mapperAnnotation = MapperOptions.getInstanceOn( mapperTypeElement, context.getOptions() );
+        MapperOptions mapperAnnotation = context.getMapperOptions();
 
         String componentModel = mapperAnnotation.componentModel();
         InjectionStrategyGem injectionStrategy = mapperAnnotation.getInjectionStrategy();

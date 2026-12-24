@@ -181,11 +181,12 @@ public @interface Mapper {
     String implementationPackage() default "<PACKAGE_NAME>";
 
     /**
-     * A class annotated with {@link MapperConfig} which should be used as configuration template. Any settings given
-     * via {@link Mapper} will take precedence over the settings from the referenced configuration source. The list of
-     * referenced mappers will contain all mappers given via {@link Mapper#uses()} and {@link MapperConfig#uses()}.
+     * Specifies the configuration to use for this mapper.
+     * <p>
+     * Settings specified on this mapper take precedence over those in the referenced configuration and its
+     * {@linkplain MapperConfig#config() parent configurations}. The lists of referenced mappers and imports are merged.
      *
-     * @return A class which should be used as configuration template.
+     * @return A class or interface annotated with {@link MapperConfig}, or {@code void.class} if none is specified.
      */
     Class<?> config() default void.class;
 
