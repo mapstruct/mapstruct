@@ -63,6 +63,7 @@ elif [ "${MAJOR_MINOR_DEV_VERSION}" != "${MAJOR_MINOR_VERSION}" ]; then
   # Therefore, we need to update add the new data configuration
   cp data/releases/${MAJOR_MINOR_DEV_VERSION}.toml data/releases/${MAJOR_MINOR_VERSION}.toml
   sed "${SEDOPTION[@]}" -e "s/^order = \(.*\)/order = 1000/g" data/releases/${MAJOR_MINOR_VERSION}.toml
+  sed "${SEDOPTION[@]}" -e "s/^versionRef = \"\(.*\)\"/versionRef = \"${MAJOR_MINOR_VERSION}\"/g" data/releases/${MAJOR_MINOR_VERSION}.toml
 fi
 
 sed "${SEDOPTION[@]}" -e "s/^name = \"\(.*\)\"/name = \"${VERSION}\"/g" data/releases/${MAJOR_MINOR_VERSION}.toml
