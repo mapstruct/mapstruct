@@ -244,7 +244,7 @@ jobs:
 
       - name: Reset NEXT_RELEASE_CHANGELOG.md
         run: |
-          echo -e "### Features\n\n### Enhancements\n\n### Bugs\n\n### Documentation\n\n### Build\n\n### Behaviour Change\n" > NEXT_RELEASE_CHANGELOG.md
+          echo -e "### Features\n\n### Enhancements\n\n### Bugs\n\n### Documentation\n\n### Build\n\n### Internal\n\n### Behaviour Change\n" > NEXT_RELEASE_CHANGELOG.md
 
       - name: Set next version
         env:
