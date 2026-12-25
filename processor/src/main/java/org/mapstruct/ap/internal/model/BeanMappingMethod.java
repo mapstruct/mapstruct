@@ -93,6 +93,7 @@ import static org.mapstruct.ap.internal.util.Message.PROPERTYMAPPING_CANNOT_DETE
 public class BeanMappingMethod extends NormalTypeMappingMethod {
 
     private final List<PropertyMapping> propertyMappings;
+    private final List<PropertyMappingGroup> propertyMappingGroups;
     private final Map<String, List<PropertyMapping>> mappingsByParameter;
     private final Map<String, List<PropertyMapping>> constructorMappingsByParameter;
     private final Map<String, PresenceCheck> presenceChecksByParameter;
@@ -2212,8 +2213,6 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         this.afterMappingReferencesWithFinalizedReturnType = afterMappingReferencesWithFinalizedReturnType;
         this.afterMappingReferencesWithOptionalReturnType = afterMappingReferencesWithOptionalReturnType;
 
-        // initialize constant mappings as all mappings, but take out the ones that can be contributed to a
-        // parameter mapping.
         this.mappingsByParameter = new HashMap<>();
         this.constantMappings = new ArrayList<>( propertyMappings.size() );
         this.presenceChecksByParameter = presenceChecksByParameter;
@@ -2249,14 +2248,37 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             : null;
         this.subclassMappings = subclassMappings;
         this.sourceParametersReassignments = sourceParametersReassignments;
+        this.propertyMappingGroups = createPropertyMappingGroups( existingVariableNames );
     }
 
     public Type getSubclassExhaustiveException() {
         return subclassExhaustiveException;
     }
 
-    public List<PropertyMapping> getConstantMappings() {
-        return constantMappings;
+    public List<PropertyMappingGroup> getPropertyMappingGroups() {
+        return propertyMappingGroups;
+    }
+
+    private List<PropertyMappingGroup> createPropertyMappingGroups(Collection<String> existingVariableNames) {
+        if ( propertyMappings.stream().allMatch( mapping -> mapping.getDependsOn().isEmpty() ) ) {
+            return PropertyMappingGroup.inParameterOrder( this, constantMappings );
+        }
+
+        // A single source covered by the guard clause can be unwrapped once for all assignments.
+        if ( getSourceParameters().size() == 1 && !isMapNullToDefault() && !mappingsByParameter.isEmpty() ) {
+            List<PropertyMapping> setters = propertyMappings.stream()
+                .filter( mapping -> !mapping.isConstructorMapping() )
+                .collect( Collectors.toList() );
+            Parameter source = getSourceParameters().get( 0 );
+            return Collections.singletonList( new PropertyMappingGroup( source, null, setters ) );
+        }
+        return PropertyMappingGroup.inDependencyOrder( propertyMappings, getSourceParameters(),
+            this::getSetterPresenceCheck, existingVariableNames );
+    }
+
+    PresenceCheck getSetterPresenceCheck(Parameter source) {
+        boolean check = getSourceParameters().size() == 1 ? isMapNullToDefault() : needsPresenceCheck( source );
+        return check ? getPresenceCheckByParameter( source ) : null;
     }
 
     public List<PropertyMapping> getConstructorConstantMappings() {

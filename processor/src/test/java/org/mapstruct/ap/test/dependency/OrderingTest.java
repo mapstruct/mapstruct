@@ -5,6 +5,9 @@
  */
 package org.mapstruct.ap.test.dependency;
 
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.mapstruct.Mapping;
 import org.mapstruct.ap.testutil.IssueKey;
 import org.mapstruct.ap.testutil.ProcessorTest;
@@ -49,6 +52,59 @@ public class OrderingTest {
 
         assertThat( target ).isNotNull();
         assertThat( target.getFullName() ).isEqualTo( "Bob J. McRobb" );
+    }
+
+    @ProcessorTest
+    @IssueKey("619")
+    public void shouldRespectDependenciesOnConstantsAndExpressions() {
+        Address address = new Address();
+        address.setLastName( "McRobb" );
+
+        assertThat( AddressMapper.INSTANCE.withConstantAndExpression( address ).getFullName() )
+            .isEqualTo( "Bob J. McRobb" );
+        assertThat( AddressMapper.INSTANCE.withConstantAndExpression( null ).getFullName() )
+            .isEqualTo( "Bob J." );
+    }
+
+    @ProcessorTest
+    @IssueKey("619")
+    public void shouldRespectDependenciesAcrossSourceParameters() {
+        Address address = new Address();
+        address.setFirstName( "Bob" );
+        address.setLastName( "McRobb" );
+        Person person = new Person();
+        person.setMiddleName( "J." );
+
+        assertThat( AddressMapper.INSTANCE.fromTwoSources( address, person ).getFullName() )
+            .isEqualTo( "Bob J. McRobb" );
+        assertThat( AddressMapper.INSTANCE.fromTwoSources( address, null ).getFullName() )
+            .isEqualTo( "Bob McRobb" );
+    }
+
+    @ProcessorTest
+    @IssueKey("619")
+    public void shouldUnwrapOptionalOnceWhenAConstantSeparatesSourceProperties() {
+        Address address = new Address();
+        address.setFirstName( "Bob" );
+        address.setLastName( "McRobb" );
+
+        assertThat( AddressMapper.INSTANCE.withConstantBetweenProperties( Optional.of( address ) ).getFullName() )
+            .isEqualTo( "Bob J. McRobb" );
+        assertThat( AddressMapper.INSTANCE.withConstantBetweenProperties( Optional.empty() ) ).isNull();
+    }
+
+    @ProcessorTest
+    @IssueKey("619")
+    public void shouldEvaluateSourceConditionOnceAcrossSeparatedAssignments() {
+        Address address = new Address();
+        address.setFirstName( "Bob" );
+        address.setLastName( "McRobb" );
+        AtomicInteger checks = new AtomicInteger();
+
+        AddressDto target = AddressMapper.INSTANCE.withSourceCondition( address, checks );
+
+        assertThat( target.getFullName() ).isEqualTo( "Bob J. McRobb" );
+        assertThat( checks.get() ).isEqualTo( 1 );
     }
 
     @ProcessorTest

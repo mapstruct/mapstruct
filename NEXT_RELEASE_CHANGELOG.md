@@ -19,6 +19,7 @@
 * Generic bounds ignored for wildcard source types with an explicit `@Mapping` (#2947)
 * Internal error (`ClassCastException`) when a mapped bean declares an `equals` overload with a primitive or array parameter, such as `equals(int)` (#4182)
 * Wrong locale used for `numberFormat` with `locale` when converting between primitive or wrapper number types and `String` (#3628)
+* `@Mapping#dependsOn` ignored for constants, expressions and properties from other source parameters (#619)
 
 ### Documentation
 
