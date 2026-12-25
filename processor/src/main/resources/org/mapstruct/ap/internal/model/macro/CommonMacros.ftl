@@ -177,6 +177,7 @@ Performs a default assignment with a default value.
                existingInstanceMapping=ext.existingInstanceMapping
                targetReadAccessorName=ext.targetReadAccessorName
                targetWriteAccessorName=ext.targetWriteAccessorName
+               targetMapKey=ext.targetMapKey
                targetPropertyName=ext.targetPropertyName
                targetType=ext.targetType
                defaultValue=ext.defaultValue/>
@@ -186,7 +187,7 @@ Performs a default assignment with a default value.
 
   purpose: To handle the writing to a field or using a method. The line is not closed with ';'
 -->
-<#macro handleWrite><#if fieldAssignment> = <#nested><#else>( <#nested> )</#if></#macro>
+<#macro handleWrite><#if fieldAssignment> = <#nested><#else>( <#if ext.targetMapKey??>"${ext.targetMapKey}", </#if><#nested> )</#if></#macro>
 
 <#--
   macro: handleWriteAccesing

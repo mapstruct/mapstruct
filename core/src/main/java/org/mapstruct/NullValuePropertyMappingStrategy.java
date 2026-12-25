@@ -14,6 +14,7 @@ package org.mapstruct;
  *
  * The enum <b>only applies to update methods</b>: methods that update a pre-existing target (annotated with
  * {@code @}{@link MappingTarget}).
+ * Methods that map a bean to a {@link java.util.Map} are an exception: the enum also applies when they create the map.
  *
  *  <p>
  *  <b>Note</b>: some types of mappings (collections, maps), in which MapStruct is instructed to use a getter or adder
