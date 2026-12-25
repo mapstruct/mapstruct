@@ -52,7 +52,11 @@ public class Nouns {
         new ReplaceRule( "([lr])ves$", "$1f" ),
         new ReplaceRule( "(tive)s$", "$1" ),
         new ReplaceRule( "(hive)s$", "$1" ),
+        // -ves plurals of nouns ending in -f (leaf, loaf, thief, hoof, scarf, wharf, dwarf)
+        // must be handled before the -fe rule below, which is for life/knife/wife
+        new ReplaceRule( "(lea|loa|thie|hoo|scar|whar|dwar)ves$", "$1f" ),
         new ReplaceRule( "([^f])ves$", "$1fe" ),
+        new ReplaceRule( "(criteri|phenomen)a$", "$1on" ),
         new ReplaceRule( "(^analy)sis$", "$1sis" ), // already singular, but ends in 's'
         new ReplaceRule( "(^analy)ses$", "$1sis" ),
         new ReplaceRule( "((a)naly|(b)a|(d)iagno|(p)arenthe|(p)rogno|(s)ynop|(t)he)ses$", "$1$2sis" ),
