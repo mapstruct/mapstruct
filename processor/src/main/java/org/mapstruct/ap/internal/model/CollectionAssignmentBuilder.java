@@ -146,7 +146,7 @@ public class CollectionAssignmentBuilder {
     public Assignment build() {
         Assignment result = assignment;
 
-        CollectionMappingStrategyGem cms = method.getOptions().getMapper().getCollectionMappingStrategy();
+        CollectionMappingStrategyGem cms = method.getOptions().getCollectionMappingStrategyFor( targetPropertyName );
         boolean targetImmutable = cms == CollectionMappingStrategyGem.TARGET_IMMUTABLE || targetReadAccessor == null;
         // A type without a parameterless constructor, e.g. EnumMap, cannot be set to an empty instance
         NullValuePropertyMappingStrategyGem strategy =
