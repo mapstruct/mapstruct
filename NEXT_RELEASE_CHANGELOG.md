@@ -5,6 +5,7 @@
 * Avoid redundant null check for a source parameter already covered by the method's null guard (#3133)
 * Support map keys that contain dots in `Mapping#source` by escaping the dot, e.g. `source = "a\\.b"` (#3066)
 * Support mapping a single iterable or stream source parameter to a property of a bean (#3342)
+* Report an error for a `locale` that is not a well-formed IETF BCP 47 language tag, e.g. `de_CH` instead of `de-CH`, and trim surrounding whitespace with a warning (#3628)
 * Speed up the resolution of generic mapping methods for types with deep hierarchies (#3435)
 
 ### Bugs
@@ -17,6 +18,7 @@
 * Generated code does not compile when a mapping method returns a supertype of the wrapper of a primitive target, e.g. `Number` for `int` (#3432)
 * Generic bounds ignored for wildcard source types with an explicit `@Mapping` (#2947)
 * Internal error (`ClassCastException`) when a mapped bean declares an `equals` overload with a primitive or array parameter, such as `equals(int)` (#4182)
+* Wrong locale used for `numberFormat` with `locale` when converting between primitive or wrapper number types and `String` (#3628)
 * `@Mapping#dependsOn` ignored for constants, expressions and properties from other source parameters (#619)
 
 ### Documentation

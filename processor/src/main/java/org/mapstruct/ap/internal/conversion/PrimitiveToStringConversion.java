@@ -122,7 +122,7 @@ public class PrimitiveToStringConversion extends AbstractNumberToStringConversio
                     .append( locale( conversionContext ) )
                     .append( ".forLanguageTag( \"" )
                     .append( conversionContext.getLocale() )
-                    .append( " \" ) )" );
+                    .append( "\" ) )" );
             }
         }
 
