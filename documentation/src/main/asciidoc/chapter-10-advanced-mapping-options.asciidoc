@@ -281,6 +281,10 @@ For all other objects an new instance is created. Please note that a default con
 3. By specifying `nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.CLEAR` on `@Mapping`, `@BeanMapping`, `@Mapper` or `@MapperConfig`, the target collection or map will be cleared when the source property is `null`.
 This strategy only applies to `Collection` and `Map` target properties.
 
+<<mapping-bean-to-map,Mapping a bean to a map>> is an exception, because the strategy also applies to methods that create the map.
+With `IGNORE` the map has no entry for the source property.
+With `CLEAR` a collection or map in the entry is not cleared but replaced with an empty one.
+
 The strategy works in a hierarchical fashion. Setting `nullValuePropertyMappingStrategy` on mapping method level will override `@Mapper#nullValuePropertyMappingStrategy`, and `@Mapper#nullValuePropertyMappingStrategy` will override `@MapperConfig#nullValuePropertyMappingStrategy`.
 
 [NOTE]

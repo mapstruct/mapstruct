@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import static org.mapstruct.ap.internal.util.Collections.asSet;
 
@@ -19,6 +20,11 @@ import static org.mapstruct.ap.internal.util.Collections.asSet;
  * @author Gunnar Morling
  */
 public class Strings {
+
+    /**
+     * A dot separates nested properties, unless it is escaped with a backslash, e.g. for a map key containing a dot.
+     */
+    private static final Pattern UNESCAPED_DOT = Pattern.compile( "(?<!\\\\)\\." );
 
     private static final Set<String> KEYWORDS = asSet(
         "abstract",
@@ -224,6 +230,24 @@ public class Strings {
      */
     static Iterable<String> extractParts(String name) {
         return Arrays.asList( name.split( "\\." ) );
+    }
+
+    /**
+     * @param name the name as defined in {@code @Mapping#source} or {@code @Mapping#target}
+     * @return the names of the nested properties, with every {@code \.} replaced by a dot
+     */
+    public static String[] splitPropertyNames(String name) {
+        return UNESCAPED_DOT.splitAsStream( name )
+            .map( Strings::unescapeDots )
+            .toArray( String[]::new );
+    }
+
+    /**
+     * @param name the name as defined in {@code @Mapping#source} or {@code @Mapping#target}, can be {@code null}
+     * @return the name with every {@code \.} replaced by a dot
+     */
+    public static String unescapeDots(String name) {
+        return name == null ? null : name.replace( "\\.", "." );
     }
 
     public static String getMostSimilarWord(String word, Collection<String> similarWords) {

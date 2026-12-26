@@ -1167,6 +1167,82 @@ When a raw map or a map that does not have a String as a key is used, then a war
 The warning is not generated if the map itself is mapped into some other target property directly as is.
 ====
 
+[[mapping-bean-to-map]]
+=== Mapping Bean to Map
+
+A bean can also be mapped into a `Map<String, ???>`.
+Every property of the bean is added to the map, with the name of the property as key.
+Use `Mapping#target` to select a different key, to ignore a property or to add an entry that is not a property of the bean:
+
+.Example mapper for mapping bean to map
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+public class Customer {
+
+    private Long id;
+    private String name;
+    private String password;
+
+    //getters and setter omitted for brevity
+}
+
+@Mapper
+public interface CustomerMapper {
+
+    @Mapping(target = "customerName", source = "name")
+    @Mapping(target = "password", ignore = true)
+    @Mapping(target = "type", constant = "customer")
+    Map<String, Object> toMap(Customer customer);
+
+}
+----
+====
+
+.Generated mapper for mapping bean to map
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+// GENERATED CODE
+public class CustomerMapperImpl implements CustomerMapper {
+
+    @Override
+    public Map<String, Object> toMap(Customer customer) {
+        // ...
+        Map<String, Object> map = new LinkedHashMap<>();
+
+        map.put( "customerName", customer.getName() );
+        map.put( "id", customer.getId() );
+        map.put( "type", "customer" );
+
+        return map;
+    }
+}
+----
+====
+
+The following rules apply:
+
+* A source property that is used in a `@Mapping` is not added again with its own name.
+* The values are converted to the value type of the map, like for any other property.
+With `Map<String, Object>` a nested bean or an `Optional` is added as it is, unless the mapper has a method that maps it, e.g. another method that returns a `Map<String, Object>`.
+* The entry of a source property that is `null` or not present has the value `null`.
+Use `NullValuePropertyMappingStrategy#IGNORE` to leave the entry out, e.g. for a `ConcurrentMap`, which does not allow `null` values.
+Use `NullValuePropertyMappingStrategy#SET_TO_DEFAULT` to add the default value of the value type of the map, e.g. an empty `String` for a `Map<String, String>`.
+Unlike for a bean, this strategy also applies to methods that create the map.
+* An existing map can be updated with `@MappingTarget`.
+All other entries stay in the map.
+A collection is replaced and not changed, because it can be immutable.
+* With several source parameters, the properties of every bean are added.
+Any other parameter, e.g. a `String`, is added with the name of the parameter as key.
+* A dot in a key has to be escaped with a backslash, e.g. `@Mapping(target = "address\\.city", source = "address.city")`.
+Nested targets, e.g. `target = "address.city"`, are not supported.
+* `@BeanMapping(ignoreByDefault = true)` only adds the entries that are defined with a `@Mapping`.
+* Only the map types of `java.util` and `java.util.concurrent` are filled with entries.
+Any other map type is mapped like a bean, i.e. only its own properties are mapped.
+
 [[adding-annotations]]
 === Adding annotations
 

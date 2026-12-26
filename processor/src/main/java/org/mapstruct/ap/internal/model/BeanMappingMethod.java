@@ -133,6 +133,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         private List<MappingReference> targetThisReferences;
         private MethodReference factoryMethod;
         private boolean hasFactoryMethod;
+        private BeanToMapEntries beanToMapEntries;
 
         public Builder() {
             super( Builder.class );
@@ -169,6 +170,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
             BeanMappingOptions beanMapping = method.getOptions().getBeanMapping();
             SelectionParameters selectionParameters = beanMapping != null ? beanMapping.getSelectionParameters() : null;
+            beanToMapEntries = BeanToMapEntries.forMethod( method, selectionParameters, ctx );
 
             /* the return type that needs to be constructed (new or factorized), so for instance: */
             /*  1) the return type of a non-update method */
@@ -328,6 +330,15 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             }
 
             initializeMappingReferencesIfNeeded( resultTypeToMap );
+
+            if ( beanToMapEntries != null ) {
+                if ( beanToMapEntries.reportNestedTargets( mappingReferences ) ) {
+                    return null;
+                }
+                unprocessedTargetProperties = beanToMapEntries.getEntries( mappingReferences, beanMapping );
+                targetProperties.addAll( beanToMapEntries.getImplicitKeys() );
+                targetProperties.addAll( unprocessedTargetProperties.keySet() );
+            }
 
             boolean shouldHandledDefinedMappings = shouldHandledDefinedMappings( resultTypeToMap );
 
@@ -675,6 +686,14 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return false;
         }
 
+        private ReadAccessor getTargetReadAccessor(Type targetType, String propertyName) {
+            if ( beanToMapEntries != null ) {
+                return targetProperties.contains( propertyName ) ?
+                    beanToMapEntries.getReadAccessor( propertyName ) : null;
+            }
+            return targetType.getReadAccessor( propertyName, method.getSourceParameters().size() == 1 );
+        }
+
         private void initializeMappingReferencesIfNeeded(Type resultTypeToMap) {
             if ( mappingReferences == null && method instanceof SourceMethod ) {
                 Set<String> readAndWriteTargetProperties = new HashSet<>( unprocessedTargetProperties.keySet() );
@@ -872,6 +891,9 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
         private boolean canReturnTypeBeConstructed(Type returnType) {
             boolean error = true;
+            if ( beanToMapEntries != null && returnType.getImplementationType() != null ) {
+                return true;
+            }
             if ( returnType.isAbstract() ) {
                 ctx.getMessager().printMessage(
                     method.getExecutable(),
@@ -1271,7 +1293,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
          * @return {@code true} if defined mappings should be handled for the result type, {@code false} otherwise
          */
         private boolean shouldHandledDefinedMappings(Type resultTypeToMap) {
-            if ( !resultTypeToMap.isAbstract() ) {
+            if ( !resultTypeToMap.isAbstract() || beanToMapEntries != null ) {
                 return true;
             }
 
@@ -1402,10 +1424,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             }
 
             Accessor targetWriteAccessor = unprocessedTargetProperties.get( targetPropertyName );
-            ReadAccessor targetReadAccessor = resultTypeToMap.getReadAccessor(
-                targetPropertyName,
-                method.getSourceParameters().size() == 1
-            );
+            ReadAccessor targetReadAccessor = getTargetReadAccessor( resultTypeToMap, targetPropertyName );
 
             if ( targetWriteAccessor == null ) {
                 if ( targetReadAccessor == null ) {
@@ -1432,7 +1451,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                     Message msg;
                     String[] args;
 
-                    Set<String> readAccessors = resultTypeToMap.getPropertyReadAccessors().keySet();
+                    Set<String> readAccessors = beanToMapEntries != null ? targetProperties :
+                        resultTypeToMap.getPropertyReadAccessors().keySet();
                     String mostSimilarProperty = Strings.getMostSimilarWord( targetPropertyName, readAccessors );
 
                     Element elementForMessage = mapping.getElement();
@@ -1635,7 +1655,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                             .mappingContext( ctx )
                             .sourceMethod( method )
                             .target( targetPropertyName, targetReadAccessor, targetWriteAccessor )
-                            .sourcePropertyName( SourceReference.unescapeDots( mapping.getSourceName() ) )
+                            .sourcePropertyName( Strings.unescapeDots( mapping.getSourceName() ) )
                             .sourceReference( sourceRef.withParameter(
                                 sourceParametersReassignments.get( sourceParameter.getName() ) ) )
                             .selectionParameters( mapping.getSelectionParameters() )
@@ -1739,11 +1759,15 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
          * the set of remaining target properties.
          */
         private void applyPropertyNameBasedMapping() {
+            if ( beanToMapEntries != null ) {
+                beanToMapEntries.reportParametersNamedLikeProperty( unprocessedTargetProperties.keySet() );
+            }
             List<SourceReference> sourceReferences = new ArrayList<>();
             for ( String targetPropertyName : unprocessedTargetProperties.keySet() ) {
                 for ( Parameter sourceParameter : method.getSourceParameters() ) {
                     SourceReference sourceRef = getSourceRefByTargetName( sourceParameter, targetPropertyName );
-                    if ( sourceRef != null ) {
+                    if ( sourceRef != null && ( beanToMapEntries == null
+                        || beanToMapEntries.isUnused( sourceParameter, targetPropertyName ) ) ) {
                         sourceReferences.add( sourceRef );
                     }
                 }
@@ -1775,8 +1799,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 }
 
                 ReadAccessor targetPropertyReadAccessor =
-                    method.getResultType()
-                        .getReadAccessor( targetPropertyName, method.getSourceParameters().size() == 1 );
+                    getTargetReadAccessor( method.getResultType(), targetPropertyName );
                 MappingReferences mappingRefs = extractMappingReferences( targetPropertyName, false );
                 PropertyMapping propertyMapping = new PropertyMappingBuilder().mappingContext( ctx )
                     .sourceMethod( method )
@@ -1824,8 +1847,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                             .build();
 
                         ReadAccessor targetPropertyReadAccessor =
-                            method.getResultType()
-                                .getReadAccessor( targetProperty.getKey(), method.getSourceParameters().size() == 1 );
+                            getTargetReadAccessor( method.getResultType(), targetProperty.getKey() );
                         MappingReferences mappingRefs = extractMappingReferences( targetProperty.getKey(), false );
                         PropertyMapping propertyMapping = new PropertyMappingBuilder()
                             .mappingContext( ctx )
@@ -2319,7 +2341,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
     public boolean isAbstractReturnType() {
         return getFactoryMethod() == null && returnTypeToConstruct != null
-            && returnTypeToConstruct.isAbstract();
+            && returnTypeToConstruct.isAbstract() && hasSubclassMappings();
     }
 
     public boolean hasConstructorMappings() {
