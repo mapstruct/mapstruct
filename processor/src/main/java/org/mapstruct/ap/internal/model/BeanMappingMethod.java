@@ -499,6 +499,10 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
             Map<String, PresenceCheck> presenceChecksByParameter = new LinkedHashMap<>();
             for ( Parameter sourceParameter : method.getSourceParameters() ) {
+                if ( method.getSourceParameters().size() == 1
+                    && isOnlyMappedDirectlyWithDefault( sourceParameter ) ) {
+                    continue;
+                }
                 PresenceCheck parameterPresenceCheck = PresenceCheckMethodResolver.getPresenceCheckForSourceParameter(
                     method,
                     selectionParameters,
@@ -549,6 +553,19 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 subclassExhaustiveExceptionType,
                 sourceParametersReassignments
             );
+        }
+
+        private boolean isOnlyMappedDirectlyWithDefault(Parameter sourceParameter) {
+            if ( sourceParametersReassignments.containsKey( sourceParameter.getName() ) ) {
+                return false;
+            }
+            java.util.List<PropertyMapping> mappings = propertyMappings.stream()
+                .filter( pm -> sourceParameter.getName().equals( pm.getSourceBeanName() ) )
+                .collect( java.util.stream.Collectors.toList() );
+            return !mappings.isEmpty() && mappings.stream()
+                .allMatch( pm -> pm.getDefaultValueAssignment() != null
+                    && pm.getAssignment() != null
+                    && pm.getAssignment().isSourceReferenceParameter() );
         }
 
         private void keepMappingReferencesUsingTarget(List<LifecycleCallbackMethodReference> references, Type type) {
