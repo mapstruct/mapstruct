@@ -499,6 +499,12 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
             Map<String, PresenceCheck> presenceChecksByParameter = new LinkedHashMap<>();
             for ( Parameter sourceParameter : method.getSourceParameters() ) {
+                boolean hasDefaultValue = propertyMappings.stream()
+                    .anyMatch( pm -> sourceParameter.getName().equals( pm.getSourceBeanName() )
+                        && pm.getDefaultValueAssignment() != null );
+                if ( hasDefaultValue ) {
+                    continue;
+                }
                 PresenceCheck parameterPresenceCheck = PresenceCheckMethodResolver.getPresenceCheckForSourceParameter(
                     method,
                     selectionParameters,
