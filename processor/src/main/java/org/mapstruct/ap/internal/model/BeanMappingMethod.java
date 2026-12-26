@@ -109,6 +109,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
     private final List<LifecycleCallbackMethodReference> afterMappingReferencesWithFinalizedReturnType;
     private final List<LifecycleCallbackMethodReference> afterMappingReferencesWithOptionalReturnType;
     private final Type subclassExhaustiveException;
+    private final boolean correctlySealed;
     private final Map<String, Parameter> sourceParametersReassignments;
 
     private final MappingReferences mappingReferences;
@@ -547,6 +548,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 subclasses,
                 presenceChecksByParameter,
                 subclassExhaustiveExceptionType,
+                isCorrectlySealed(),
                 sourceParametersReassignments
             );
         }
@@ -1957,7 +1959,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                     );
                 }
             }
-            else if ( !unprocessedTargetProperties.isEmpty() && unmappedTargetPolicy.requiresReport() ) {
+            else if ( !unprocessedTargetProperties.isEmpty() && unmappedTargetPolicy.requiresReport() && !isCorrectlySealed() ) {
 
                 Message unmappedPropertiesMsg;
                 Message unmappedForgedPropertiesMsg;
@@ -2175,6 +2177,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                               List<SubclassMapping> subclassMappings,
                               Map<String, PresenceCheck> presenceChecksByParameter,
                               Type subclassExhaustiveException,
+                              boolean correctlySealed,
                               Map<String, Parameter> sourceParametersReassignments
     ) {
         super(
@@ -2192,6 +2195,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         this.returnTypeBuilder = returnTypeBuilder;
         this.finalizerMethod = finalizerMethod;
         this.subclassExhaustiveException = subclassExhaustiveException;
+        this.correctlySealed = correctlySealed;
         if ( this.finalizerMethod != null ) {
             this.finalizedResultName =
                 Strings.getSafeVariableName( getResultName() + "Result", existingVariableNames );
@@ -2315,6 +2319,10 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
     public boolean hasSubclassMappings() {
         return !subclassMappings.isEmpty();
+    }
+
+    public boolean isCorrectlySealed() {
+        return correctlySealed;
     }
 
     public boolean isAbstractReturnType() {
