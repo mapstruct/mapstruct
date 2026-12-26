@@ -48,7 +48,7 @@
         </#list>
         else {
     </#if>
-    <#if isAbstractReturnType()>
+    <#if isAbstractReturnType() || subclassExhaustiveElseUnreachable>
         throw new <@includeModel object=subclassExhaustiveException />("Not all subclasses are supported for this mapping. Missing for " + ${subclassMappings[0].sourceArgument}.getClass());
     <#else>
     <#if !existingInstanceMapping>
@@ -83,6 +83,8 @@
                 <#list constructorPropertyMappingsByParameter(sourceParameters[0]) as propertyMapping>
                     <@includeModel object=propertyMapping.targetType /> ${propertyMapping.targetWriteAccessorName} = ${propertyMapping.targetType.null};
                 </#list>
+                <#assign hasConstructorPropMappings = (constructorPropertyMappingsByParameter(sourceParameters[0])?size > 0) />
+                <#if hasConstructorPropMappings>
                 <#if mapNullToDefault>if ( <@includeModel object=getPresenceCheckByParameter(sourceParameters[0]) /> ) {</#if>
                 <#assign sourceParamReassignment = getSourceParameterReassignment(sourceParameters[0])!'' />
                 <#if sourceParamReassignment?has_content>
@@ -94,6 +96,7 @@
                 </#list>
                 <#if mapNullToDefault>
                     }
+                </#if>
                 </#if>
             </#if>
             <#list constructorConstantMappings as constantMapping>

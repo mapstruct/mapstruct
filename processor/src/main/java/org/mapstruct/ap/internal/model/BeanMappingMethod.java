@@ -109,6 +109,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
     private final List<LifecycleCallbackMethodReference> afterMappingReferencesWithFinalizedReturnType;
     private final List<LifecycleCallbackMethodReference> afterMappingReferencesWithOptionalReturnType;
     private final Type subclassExhaustiveException;
+    private final boolean correctlySealed;
+    private final boolean subclassExhaustiveElseUnreachable;
     private final Map<String, Parameter> sourceParametersReassignments;
 
     private final MappingReferences mappingReferences;
@@ -547,6 +549,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 subclasses,
                 presenceChecksByParameter,
                 subclassExhaustiveExceptionType,
+                isCorrectlySealed(),
+                isSubclassMappingElseUnreachable( mapNullToDefault ),
                 sourceParametersReassignments
             );
         }
@@ -643,6 +647,13 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return !method.getOptions().getSubclassMappings().isEmpty()
                 && ( method.getOptions().getBeanMapping().getSubclassExhaustiveStrategy().isAbstractReturnTypeAllowed()
                     || isCorrectlySealed() );
+        }
+
+        private boolean isSubclassMappingElseUnreachable( boolean mapNullToDefault ) {
+            return isCorrectlySealed()
+                && method.getMappingSourceType().isAbstract()
+                && !mapNullToDefault
+                && !ctx.isJSpecifyNonNullReturn( method );
         }
 
         private boolean isCorrectlySealed() {
@@ -1957,7 +1968,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                     );
                 }
             }
-            else if ( !unprocessedTargetProperties.isEmpty() && unmappedTargetPolicy.requiresReport() ) {
+            else if ( !unprocessedTargetProperties.isEmpty() && unmappedTargetPolicy.requiresReport()
+                && !isSubclassMappingElseUnreachable( method.getOptions().getBeanMapping().getNullValueMappingStrategy().isReturnDefault() ) ) {
 
                 Message unmappedPropertiesMsg;
                 Message unmappedForgedPropertiesMsg;
@@ -2175,6 +2187,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                               List<SubclassMapping> subclassMappings,
                               Map<String, PresenceCheck> presenceChecksByParameter,
                               Type subclassExhaustiveException,
+                              boolean correctlySealed,
+                              boolean subclassExhaustiveElseUnreachable,
                               Map<String, Parameter> sourceParametersReassignments
     ) {
         super(
@@ -2192,6 +2206,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         this.returnTypeBuilder = returnTypeBuilder;
         this.finalizerMethod = finalizerMethod;
         this.subclassExhaustiveException = subclassExhaustiveException;
+        this.correctlySealed = correctlySealed;
+        this.subclassExhaustiveElseUnreachable = subclassExhaustiveElseUnreachable;
         if ( this.finalizerMethod != null ) {
             this.finalizedResultName =
                 Strings.getSafeVariableName( getResultName() + "Result", existingVariableNames );
@@ -2315,6 +2331,18 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
     public boolean hasSubclassMappings() {
         return !subclassMappings.isEmpty();
+    }
+
+    public boolean isCorrectlySealed() {
+        return correctlySealed;
+    }
+
+    public boolean isSubclassExhaustiveElseUnreachable() {
+        return subclassExhaustiveElseUnreachable;
+    }
+
+    public boolean isSubclassMappingElseUnreachable() {
+        return subclassExhaustiveElseUnreachable;
     }
 
     public boolean isAbstractReturnType() {
