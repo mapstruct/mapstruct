@@ -1980,7 +1980,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         }
 
         private ReportingPolicyGem getUnmappedSourcePolicy() {
-            if ( mappingReferences.isForForgedMethods() ) {
+            if ( mappingReferences.isForForgedMethods() || mappingReferences.isRestrictToDefinedMappings() ) {
                 return ReportingPolicyGem.IGNORE;
             }
             return method.getOptions().getBeanMapping().unmappedSourcePolicy();

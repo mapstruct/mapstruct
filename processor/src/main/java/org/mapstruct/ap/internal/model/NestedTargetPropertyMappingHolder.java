@@ -229,16 +229,19 @@ public class NestedTargetPropertyMappingHolder {
                     // However, here we do not forge name based mappings and we only
                     // do update on the defined Mappings.
                     if ( !groupedSourceReferences.nonNested.isEmpty() ) {
-                        MappingReferences mappingReferences =
-                            new MappingReferences( groupedSourceReferences.nonNested, true );
+                        boolean forceUpdateMethodForNonNested =
+                            multipleSourceParametersForTP ||
+                                !groupedSourceReferences.groupedBySourceReferences.isEmpty();
+                        MappingReferences mappingReferences = new MappingReferences(
+                            groupedSourceReferences.nonNested,
+                            true,
+                            forceUpdateMethodForNonNested || method.isUpdateMethod()
+                        );
                         SourceReference reference = new SourceReference.BuilderFromProperty()
                             .sourceParameter( sourceParameter )
                             .name( targetProperty )
                             .build();
 
-                        boolean forceUpdateMethodForNonNested =
-                            multipleSourceParametersForTP ||
-                                !groupedSourceReferences.groupedBySourceReferences.isEmpty();
                         // If an update method is forced or there are groupedBySourceReferences then we must create
                         // an update method. The reason is that they might be for the same reference and we should
                         // use update for it
