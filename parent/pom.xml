@@ -675,6 +675,7 @@
                                 <exclude>maven-settings.xml</exclude>
                                 <exclude>readme.md</exclude>
                                 <exclude>CONTRIBUTING.md</exclude>
+                                <exclude>AGENTS.md</exclude>
                                 <exclude>NEXT_RELEASE_CHANGELOG.md</exclude>
                                 <exclude>.gitattributes</exclude>
                                 <exclude>.gitignore</exclude>
