@@ -235,7 +235,11 @@ public class NestedTargetPropertyMappingHolder {
                         MappingReferences mappingReferences = new MappingReferences(
                             groupedSourceReferences.nonNested,
                             true,
-                            forceUpdateMethodForNonNested || method.isUpdateMethod()
+                            forceUpdateMethodForNonNested || method.isUpdateMethod() ||
+                                groupedSourceReferences.nonNested.stream()
+                                    .map( MappingReference::getMapping )
+                                    .map( MappingOptions::getInheritContext )
+                                    .anyMatch( context -> context != null && context.isReversed() )
                         );
                         SourceReference reference = new SourceReference.BuilderFromProperty()
                             .sourceParameter( sourceParameter )
