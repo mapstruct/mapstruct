@@ -6,15 +6,17 @@
 package org.mapstruct;
 
 /**
- * Strategy for inheriting configurations given for methods of prototype mapping methods (declared on mapper config
- * classes) to actual mapping methods declared on mappers referring to such config class via {@link Mapper#config()}.
+ * Specifies how mapping methods inherit configuration from prototype methods.
+ * <p>
+ * Prototypes can be declared in the {@linkplain Mapper#config() mapper configuration} or any of its
+ * {@linkplain MapperConfig#config() parent configurations}.
  *
  * @author Andreas Gudian
  */
 public enum MappingInheritanceStrategy {
     /**
-     * Apply the method-level configuration annotations only if the prototype method is explicitly referenced using
-     * {@link InheritConfiguration}.
+     * Inherit configuration from a prototype method only if the mapping method is annotated with
+     * {@link InheritConfiguration} or {@link InheritInverseConfiguration}.
      */
     EXPLICIT,
 

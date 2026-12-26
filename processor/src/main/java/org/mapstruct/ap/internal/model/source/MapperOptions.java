@@ -5,19 +5,17 @@
  */
 package org.mapstruct.ap.internal.model.source;
 
+import java.util.List;
 import java.util.Set;
 import javax.lang.model.element.AnnotationMirror;
-import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
-import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 
 import org.mapstruct.ap.internal.gem.BuilderGem;
 import org.mapstruct.ap.internal.gem.ClassAccessibilityGem;
 import org.mapstruct.ap.internal.gem.CollectionMappingStrategyGem;
 import org.mapstruct.ap.internal.gem.InjectionStrategyGem;
-import org.mapstruct.ap.internal.gem.MapperConfigGem;
 import org.mapstruct.ap.internal.gem.MapperGem;
 import org.mapstruct.ap.internal.gem.MappingInheritanceStrategyGem;
 import org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem;
@@ -27,39 +25,28 @@ import org.mapstruct.ap.internal.gem.ReportingPolicyGem;
 import org.mapstruct.ap.internal.gem.SubclassExhaustiveStrategyGem;
 import org.mapstruct.ap.internal.option.Options;
 import org.mapstruct.ap.internal.util.ElementUtils;
+import org.mapstruct.ap.internal.util.FormattingMessager;
 
 public class MapperOptions extends DelegatingOptions {
 
     private final MapperGem mapper;
-    private final DeclaredType mapperConfigType;
+    private final List<DeclaredType> mapperConfigTypes;
 
-    public static MapperOptions getInstanceOn(TypeElement typeElement, Options options) {
+    public static MapperOptions getInstanceOn(TypeElement typeElement, Options options,
+                                              FormattingMessager messager) {
         MapperGem mapper = MapperGem.instanceOn( typeElement );
-        MapperOptions mapperAnnotation;
+        MapperConfigChain chain = MapperConfigChain.resolve( typeElement, mapper, messager );
+        if ( chain == null ) {
+            return null;
+        }
         DelegatingOptions defaults = new DefaultOptions( mapper, options );
-        DeclaredType mapperConfigType;
-        if ( mapper.config().hasValue() && mapper.config().getValue().getKind() == TypeKind.DECLARED ) {
-            mapperConfigType = (DeclaredType) mapper.config().get();
-        }
-        else {
-            mapperConfigType = null;
-        }
-        if ( mapperConfigType != null ) {
-            Element mapperConfigElement = mapperConfigType.asElement();
-            MapperConfigGem mapperConfig = MapperConfigGem.instanceOn( mapperConfigElement );
-            MapperConfigOptions mapperConfigAnnotation = new MapperConfigOptions( mapperConfig, defaults );
-            mapperAnnotation = new MapperOptions( mapper, mapperConfigType, mapperConfigAnnotation );
-        }
-        else {
-            mapperAnnotation = new MapperOptions( mapper, null, defaults );
-        }
-        return mapperAnnotation;
+        return new MapperOptions( mapper, chain.types(), chain.wrap( defaults ) );
     }
 
-    private MapperOptions(MapperGem mapper, DeclaredType mapperConfigType, DelegatingOptions next) {
+    private MapperOptions(MapperGem mapper, List<DeclaredType> mapperConfigTypes, DelegatingOptions next) {
         super( next );
         this.mapper = mapper;
-        this.mapperConfigType = mapperConfigType;
+        this.mapperConfigTypes = mapperConfigTypes;
     }
 
     @Override
@@ -228,12 +215,8 @@ public class MapperOptions extends DelegatingOptions {
 
     // @Mapper specific
 
-    public DeclaredType mapperConfigType() {
-        return mapperConfigType;
-    }
-
-    public boolean hasMapperConfig() {
-        return mapperConfigType != null;
+    public List<DeclaredType> mapperConfigTypes() {
+        return mapperConfigTypes;
     }
 
     public boolean isValid() {

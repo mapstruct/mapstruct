@@ -20,6 +20,8 @@ public enum Message {
     // CHECKSTYLE:OFF
     PROCESSING_NOTE( "processing: %s.", Diagnostic.Kind.NOTE ),
     CONFIG_NOTE( "applying mapper configuration: %s.", Diagnostic.Kind.NOTE ),
+    MAPPER_CONFIG_CYCLE( "Cycle in @MapperConfig for %s. Configuration path: %s." ),
+    MAPPER_CONFIG_INVALID_TYPE( "Invalid configuration type %s referenced by %s.config for %s. Expected a type annotated with @MapperConfig." ),
     MESSAGE_MOVED_TO_MAPPER_ERROR( "%s Occured at '%s' in '%s'." ),
     MESSAGE_MOVED_TO_MAPPER_WARNING( "%s Occured at '%s' in '%s'.", Diagnostic.Kind.WARNING ),
 
