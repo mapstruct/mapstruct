@@ -76,10 +76,11 @@
 <#--
   macro: handleLocalVarNullCheck
 
-  purpose: macro surrounds nested with either a source presence checker or a null check. It always uses
-           a local variable. Note that the local variable assignemnt is inside the IF statement for the
-           source presence check. Note also, that the else clause is added when applicable (see
-           elseDefaultAssignment).
+  purpose: macro surrounds nested with either a source presence checker, an Optional#isPresent() check
+           (when the source is an Optional, so the local var assignment doesn't call Optional#get() on an
+           empty Optional), or a null check. It always uses a local variable. Note that the local variable
+           assignemnt is inside the IF statement for the source presence check. Note also, that the else
+           clause is added when applicable (see elseDefaultAssignment).
 
            requires: caller to implement String:getNullCheckLocalVarName()
                      caller to implement Type:getNullCheckLocalVarType()
@@ -96,6 +97,11 @@
       <#else>
         <#nested>
       </#if>
+    }
+  <#elseif (sourceType.optionalType)!false>
+    if ( <#if sourceLocalVarName??>${sourceLocalVarName}<#else>${sourceReference}</#if>.isPresent() ) {
+      <@includeModel object=nullCheckLocalVarType/> ${nullCheckLocalVarName} = <@lib.handleAssignment/>;
+      <#nested>
     }
   <#else>
     <@includeModel object=nullCheckLocalVarType/> ${nullCheckLocalVarName} = <@lib.handleAssignment/>;
