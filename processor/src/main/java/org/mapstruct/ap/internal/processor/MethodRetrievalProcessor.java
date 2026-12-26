@@ -667,10 +667,66 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
 
     private class RepeatableMappings extends RepeatableAnnotations<MappingGem, MappingsGem, MappingOptions> {
         private BeanMappingOptions beanMappingOptions;
+        private Set<String> methodTargets = Collections.emptySet();
 
         RepeatableMappings(BeanMappingOptions beanMappingOptions) {
             super( elementUtils, MAPPING_FQN, MAPPINGS_FQN );
             this.beanMappingOptions = beanMappingOptions;
+        }
+
+        @Override
+        public Set<MappingOptions> getProcessedAnnotations(Element source) {
+            methodTargets = getTargetsDefinedOn( source );
+            return super.getProcessedAnnotations( source );
+        }
+
+        /**
+         * @param method the mapping method
+         * @return the targets of the {@code @Mapping}(s) that are defined directly on the given method
+         */
+        private Set<String> getTargetsDefinedOn(Element method) {
+            Set<String> targets = new HashSet<>();
+            MappingGem mapping = MappingGem.instanceOn( method );
+            if ( mapping != null ) {
+                targets.add( mapping.target().get() );
+            }
+            MappingsGem mappings = MappingsGem.instanceOn( method );
+            if ( mappings != null ) {
+                for ( MappingGem gem : mappings.value().get() ) {
+                    targets.add( gem.target().get() );
+                }
+            }
+            return targets;
+        }
+
+        @Override
+        protected void addInstance(MappingGem gem, Element method, Element annotatedElement,
+                                   Set<MappingOptions> mappings) {
+            if ( isOverriddenByMethod( gem, method, annotatedElement ) ) {
+                // a @Mapping defined on the method has a higher priority than one from a mapping composition
+                return;
+            }
+            addInstance( gem, method, mappings );
+        }
+
+        @Override
+        protected void addInstances(MappingsGem gems, Element method, Element annotatedElement,
+                                    Set<MappingOptions> mappings) {
+            if ( method == annotatedElement ) {
+                addInstances( gems, method, mappings );
+                return;
+            }
+            for ( MappingGem gem : gems.value().get() ) {
+                addInstance( gem, method, annotatedElement, mappings );
+            }
+        }
+
+        private boolean isOverriddenByMethod(MappingGem gem, Element method, Element annotatedElement) {
+            if ( method == annotatedElement ) {
+                return false;
+            }
+            String target = gem.target().get();
+            return !".".equals( target ) && methodTargets.contains( target );
         }
 
         @Override

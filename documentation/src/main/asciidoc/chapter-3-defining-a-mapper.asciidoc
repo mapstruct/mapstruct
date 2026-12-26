@@ -164,6 +164,8 @@ public interface StorageMapper {
 
 Still, they do have some properties in common. The `@ToEntity` assumes both target beans `ShelveEntity` and `BoxEntity` have properties: `"id"`, `"creationDate"` and `"name"`. It furthermore assumes that the source beans `ShelveDto` and `BoxDto` always have a property `"groupName"`. This concept is also known as "duck-typing". In other words, if it quacks like duck, walks like a duck its probably a duck.
 
+A `@Mapping` defined on the mapping method itself takes precedence over a `@Mapping` for the same target property that comes from a mapping composition. This makes it possible to override a single mapping of a composition, e.g. a method annotated with `@ToEntity` and `@Mapping( target = "name", source = "title" )` maps `"name"` from `"title"` instead of `"groupName"`. Mapping compositions used on the same method must still not define a mapping for the same target property more than once.
+
 Error messages are not mature yet: the method on which the problem occurs is displayed, as well as the concerned values in the `@Mapping` annotation. However, the composition aspect is not visible. The messages are "as if" the `@Mapping` would be present on the concerned method directly.
 Therefore, the user should use this feature with care, especially when uncertain when a property is always present.
 
