@@ -16,7 +16,9 @@ When doing changes, keep the following best practices in mind:
   * [IntelliJ Formatter](https://github.com/mapstruct/mapstruct/blob/master/etc/mapstruct.xml)
 * Update the [reference documentation](mapstruct.org/documentation) on [mapstruct.org](mapstruct.org) where required
 * Discuss new features you'd like to implement in the [discussions](https://github.com/mapstruct/mapstruct/discussions) before getting started
+* Check that there is no open pull request for the same issue before getting started
 * Create one pull request per feature
+* Do not edit `NEXT_RELEASE_CHANGELOG.md`, the maintainers update it separately
 * Provide a meaningful history, e.g. squash intermediary commits before submitting a pull request
 
 ## License
