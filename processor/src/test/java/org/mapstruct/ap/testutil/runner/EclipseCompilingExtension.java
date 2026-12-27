@@ -125,6 +125,12 @@ class EclipseCompilingExtension extends CompilingExtension {
 
     public static final class ClassLoaderExecutor implements ClassLoaderHelper {
 
+        // Disables all of ECJ's own warnings, token by token. Do not replace this with
+        // `config.setShowWarnings( false )`, which makes the JDT compiler pass `-nowarn`
+        // to ECJ: ECJ 3.41.0 (tycho 4.x) suppresses annotation processor warnings (the
+        // MapStruct warnings the tests assert on) with `-nowarn` as well, while per-token
+        // suppression leaves them untouched. ECJ 3.20.0 (tycho 1.6.0) did not suppress
+        // processor warnings with `-nowarn`, so the one-liner used to be sufficient.
         private static final Map<String, String> ECLIPSE_SUPPRESS_ALL_WARNINGS = buildEclipseSuppressAllWarnings();
 
         @Override
