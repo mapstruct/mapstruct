@@ -24,9 +24,7 @@ public class UpdateWrapper extends AssignmentWrapper {
     private final List<Type> thrownTypesToExclude;
     private final Assignment factoryMethod;
     private final NewInstanceCreation newInstance;
-    private final boolean includeSourceNullCheck;
-    private final boolean setExplicitlyToNull;
-    private final boolean setExplicitlyToDefault;
+    private final NullHandling nullHandling;
     private final boolean mustCastForNull;
 
     public UpdateWrapper( Assignment decoratedAssignment,
@@ -34,17 +32,13 @@ public class UpdateWrapper extends AssignmentWrapper {
                           Assignment factoryMethod,
                           boolean fieldAssignment,
                           Type targetType,
-                          boolean includeSourceNullCheck,
-                          boolean setExplicitlyToNull,
-                          boolean setExplicitlyToDefault,
+                          NullHandling nullHandling,
                           boolean mustCastForNull) {
         super( decoratedAssignment, fieldAssignment );
         this.thrownTypesToExclude = thrownTypesToExclude;
         this.factoryMethod = factoryMethod;
         this.newInstance = ( factoryMethod == null ) ? NewInstanceCreation.forType( targetType ) : null;
-        this.includeSourceNullCheck = includeSourceNullCheck;
-        this.setExplicitlyToDefault = setExplicitlyToDefault;
-        this.setExplicitlyToNull = setExplicitlyToNull;
+        this.nullHandling = nullHandling;
         this.mustCastForNull = mustCastForNull;
     }
 
@@ -82,16 +76,8 @@ public class UpdateWrapper extends AssignmentWrapper {
         return newInstance;
     }
 
-    public boolean isIncludeSourceNullCheck() {
-        return includeSourceNullCheck;
-    }
-
-    public boolean isSetExplicitlyToNull() {
-        return setExplicitlyToNull;
-    }
-
-    public boolean isSetExplicitlyToDefault() {
-        return setExplicitlyToDefault;
+    public NullHandling getNullHandling() {
+        return nullHandling;
     }
 
     public boolean isMustCastForNull() {

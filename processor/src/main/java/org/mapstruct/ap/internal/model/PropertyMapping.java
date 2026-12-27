@@ -24,6 +24,7 @@ import org.mapstruct.ap.internal.model.assignment.AdderWrapper;
 import org.mapstruct.ap.internal.model.assignment.ArrayCopyWrapper;
 import org.mapstruct.ap.internal.model.assignment.EnumConstantWrapper;
 import org.mapstruct.ap.internal.model.assignment.GetterWrapperForCollectionsAndMaps;
+import org.mapstruct.ap.internal.model.assignment.NullHandling;
 import org.mapstruct.ap.internal.model.assignment.SetterWrapper;
 import org.mapstruct.ap.internal.model.assignment.StreamAdderWrapper;
 import org.mapstruct.ap.internal.model.assignment.UpdateWrapper;
@@ -61,7 +62,6 @@ import org.mapstruct.ap.internal.util.accessor.Nullability;
 import org.mapstruct.ap.internal.util.accessor.ReadAccessor;
 
 import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
-import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_NULL;
 import static org.mapstruct.ap.internal.model.ForgedMethod.forElementMapping;
@@ -482,14 +482,9 @@ public class PropertyMapping extends ModelElement {
                     }
 
                 }
-                boolean includeSourceNullCheck = !rhs.isSourceReferenceParameter();
-                if ( includeSourceNullCheck ) {
-                    // JSpecify: source @NonNull means no null check needed
-                    if ( !rhs.needsParameterNullCheck() && isSourceJSpecifyNonNull() ) {
-                        includeSourceNullCheck = false;
-                    }
-                }
-                if ( !includeSourceNullCheck ) {
+                NullHandlingResolver nullHandlingResolver = nullHandlingResolver();
+                boolean needsSourceCheck = nullHandlingResolver.updateNeedsSourceCheck( rhs );
+                if ( !needsSourceCheck ) {
                     // solution for #834 introduced a local var and null check for nested properties always.
                     // however, a local var is not needed if there's no need to check for null.
                     rhs.setSourceLocalVarName( null );
@@ -501,15 +496,14 @@ public class PropertyMapping extends ModelElement {
                     factory,
                     isFieldAssignment(),
                     targetType,
-                    includeSourceNullCheck,
-                    nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                    nvpms == SET_TO_DEFAULT,
+                    nullHandlingResolver.forUpdate( rhs, needsSourceCheck ),
                     hasTwoOrMoreSettersWithName()
                 );
             }
             else {
                 // If the property mapping has a default value assignment then we have to do a null value check
-                boolean includeSourceNullCheck = setterWrapperNeedsSourceNullCheck( rhs );
+                NullHandlingResolver nullHandlingResolver = nullHandlingResolver();
+                boolean includeSourceNullCheck = nullHandlingResolver.setterNeedsSourceCheck( rhs );
                 String targetVariableName = null;
                 Type returnType = null;
                 boolean needsResultNullCheck = false;
@@ -552,16 +546,17 @@ public class PropertyMapping extends ModelElement {
                     rhs.setSourceLocalVarName( null );
                 }
                 reportErrorWhenSetToDefaultCannotConstructTarget( targetType, null );
+                String valueVariableName = null;
+                if ( needsResultNullCheck ) {
+                    valueVariableName = targetVariableName != null ? targetVariableName : rhs.getSourceReference();
+                }
                 return new SetterWrapper(
                     rhs,
                     method.getThrownTypes(),
                     isFieldAssignment(),
-                    includeSourceNullCheck,
-                    includeSourceNullCheck && nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                    nvpms == SET_TO_DEFAULT,
+                    nullHandlingResolver.forSetter( rhs, includeSourceNullCheck, valueVariableName ),
                     hasTwoOrMoreSettersWithName(),
                     targetType,
-                    needsResultNullCheck,
                     targetVariableName,
                     returnType
                 );
@@ -635,65 +630,16 @@ public class PropertyMapping extends ModelElement {
             }
         }
 
-        /**
-         * Checks whether the setter wrapper should include a null / presence check or not
-         *
-         * @param rhs the source right hand side
-         * @return whether to include a null / presence check or not
-         */
-        private boolean setterWrapperNeedsSourceNullCheck(Assignment rhs) {
-            if ( rhs.getSourceType().isPrimitive() && rhs.getSourcePresenceCheckerReference() == null ) {
-                // If the source type is primitive or it doesn't have a presence checker then
-                // we shouldn't do a null check
-                return false;
-            }
-
-            if ( rhs.needsParameterNullCheck() ) {
-                return true;
-            }
-
-            // JSpecify: source @NonNull means the value is guaranteed non-null, skip all checks
-            if ( isSourceJSpecifyNonNull() ) {
-                ctx.getMessager().note( 2,
-                    Message.PROPERTYMAPPING_JSPECIFY_SKIP_NULL_CHECK_NON_NULL_SOURCE,
-                    targetPropertyName
-                );
-                return false;
-            }
-
-            if ( rhs.getSourcePresenceCheckerReference() != null ) {
-                // There is an explicit source presence check method -> do a null / presence check
-                return true;
-            }
-
-            if ( nvpms == SET_TO_DEFAULT || nvpms == IGNORE ) {
-                // NullValuePropertyMapping is SET_TO_DEFAULT or IGNORE -> do a null check
-                return true;
-            }
-
-            if ( hasDefaultValueOrDefaultExpression() ) {
-                // If there is default value defined then a check is needed
-                return true;
-            }
-
-            if ( nvcs == ALWAYS ) {
-                // NullValueCheckStrategy is ALWAYS -> do a null check
-                return true;
-            }
-
-            return false;
-        }
-
-        /**
-         * The nullability of the source property decides whether the source can be {@code null}.
-         * The nullability of an assignment (e.g. a mapping method) only describes its result.
-         *
-         * @return {@code true} if the source property is non-null according to JSpecify
-         */
-        private boolean isSourceJSpecifyNonNull() {
-            Nullability sourceNullability = rightHandSide.getSourceNullability();
-            return sourceNullability.isNonNullable()
-                && sourceNullability.getCause() == Nullability.NullabilityCause.JSPECIFY;
+        private NullHandlingResolver nullHandlingResolver() {
+            return new NullHandlingResolver(
+                ctx,
+                rightHandSide,
+                targetPropertyName,
+                targetType,
+                nvcs,
+                nvpms,
+                hasDefaultValueOrDefaultExpression()
+            );
         }
 
         private boolean hasDefaultValueOrDefaultExpression() {
@@ -724,12 +670,9 @@ public class PropertyMapping extends ModelElement {
                 result = new SetterWrapper( result,
                     method.getThrownTypes(),
                     isFieldAssignment(),
-                    true,
-                    nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                    nvpms == SET_TO_DEFAULT,
+                    nullHandlingResolver().forSetter( result, true, null ),
                     hasTwoOrMoreSettersWithName(),
                     targetType,
-                    false,
                     null,
                     null
                 );
@@ -769,6 +712,7 @@ public class PropertyMapping extends ModelElement {
                 .assignment( rhs )
                 .nullValueCheckStrategy( hasDefaultValueOrDefaultExpression() ? ALWAYS : nvcs )
                 .nullValuePropertyMappingStrategy( nvpms )
+                .hasDefaultValueOrDefaultExpression( hasDefaultValueOrDefaultExpression() )
                 .mustCastForNull( hasTwoOrMoreSettersWithName() )
                 .build();
         }
@@ -1222,9 +1166,7 @@ public class PropertyMapping extends ModelElement {
                             factoryMethod,
                             isFieldAssignment(),
                             targetType,
-                            false,
-                            false,
-                            false,
+                            NullHandling.none(),
                             false );
                     }
                     else {
