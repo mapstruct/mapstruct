@@ -62,6 +62,20 @@ public class AnnotateWithTest {
     }
 
     @ProcessorTest
+    @WithClasses( { SpecialCharactersMapper.class, CustomAnnotationWithParamsContainer.class,
+        CustomAnnotationWithParams.class } )
+    public void annotationWithSpecialCharactersInStringAndCharValues() {
+        SpecialCharactersMapper mapper = Mappers.getMapper( SpecialCharactersMapper.class );
+
+        CustomAnnotationWithParams annotation = mapper.getClass().getAnnotation( CustomAnnotationWithParams.class );
+        assertThat( annotation ).isNotNull();
+        assertThat( annotation.stringParam() ).isEqualTo( "say \"hi\" to C:\\temp\\dir" );
+        assertThat( annotation.stringArray() ).containsExactly( "\\d+", "line1\nline2\ttab", "two  spaces" );
+        assertThat( annotation.charParam() ).isEqualTo( '\'' );
+        assertThat( annotation.charArray() ).containsExactly( '\\', '\n' );
+    }
+
+    @ProcessorTest
     @WithClasses( { CustomNamedGenericClassMapper.class, CustomAnnotationWithParamsContainer.class,
         CustomAnnotationWithParams.class } )
     public void annotationWithCorrectGenericClassValue() {
