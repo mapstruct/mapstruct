@@ -9,5 +9,13 @@
 <#import "../macro/CommonMacros.ftl" as lib>
 <@lib.sourceLocalVarAssignment/>
 <@lib.handleExceptions>
-  <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><@lib.handleAssignment/></@lib.handleWrite>;
+  <@callTargetWriteAccessor/>
 </@lib.handleExceptions>
+<#--
+  assigns the target via the regular target write accessor (usually the setter)
+-->
+<#macro callTargetWriteAccessor>
+  <@lib.nullHandling handling=nullHandling variableType=nullCheckLocalVarType variableName=nullCheckLocalVarNeeded?then( nullCheckLocalVarName, "" )>
+      <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if copy><@lib.copyCollection variableName=nullCheckLocalVarName/><#elseif nullHandling.valueCheck??>${nullCheckLocalVarName}<#else><@lib.handleAssignment/></#if></@lib.handleWrite>;
+  </@lib.nullHandling>
+</#macro>

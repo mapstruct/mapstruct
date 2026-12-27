@@ -70,6 +70,20 @@
     </#if>
 </#macro>
 <#--
+  macro: copyCollection
+
+  purpose: copies the collection or map in the given variable, with the copy constructor or with EnumSet.copyOf
+
+           requires: caller to implement boolean:isEnumSet() and NewInstanceCreation:getNewInstance()
+-->
+<#macro copyCollection variableName><@compress single_line=true>
+    <#if enumSet>
+      EnumSet.copyOf( ${variableName} )
+    <#else>
+      <@includeModel object=newInstance/>( ${variableName} )
+    </#if>
+</@compress></#macro>
+<#--
   macro: handleVariableNullCheck
 
   purpose: macro surrounds the nested code with `if ( variableName != null )` when needsCheck is
