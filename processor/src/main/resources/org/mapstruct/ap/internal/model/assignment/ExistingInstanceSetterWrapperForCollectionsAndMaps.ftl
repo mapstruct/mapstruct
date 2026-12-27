@@ -10,18 +10,10 @@
 <@lib.sourceLocalVarAssignment/>
 <@lib.handleExceptions>
   if ( ${ext.targetBeanName}.${ext.targetReadAccessorName} != null ) {
-      <@lib.handleLocalVarNullCheck needs_explicit_local_var=false>
+      <@lib.nullHandling handling=existingTargetNullHandling variableType=nullCheckLocalVarType variableName=(existingTargetNullHandling.valueCheck??)?then( nullCheckLocalVarName, "" )>
       ${ext.targetBeanName}.${ext.targetReadAccessorName}.clear();
-      ${ext.targetBeanName}.${ext.targetReadAccessorName}.<#if ext.targetType.collectionType>addAll<#else>putAll</#if>( <@lib.handleWithAssignmentOrNullCheckVar/> );
-      </@lib.handleLocalVarNullCheck>
-      <#if !ext.defaultValueAssignment?? && !sourcePresenceCheckerReference?? && includeElseBranch>else {<#-- the opposite (defaultValueAssignment) case is handeld inside lib.handleLocalVarNullCheck -->
-          <#if mapNullToClear>
-              ${ext.targetBeanName}.${ext.targetReadAccessorName}.clear();
-          <#else >
-              ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWrite><#if mapNullToDefault><@lib.initTargetObject/><#else>null</#if></@lib.handleWrite>;
-          </#if>
-          }
-      </#if>
+      ${ext.targetBeanName}.${ext.targetReadAccessorName}.<#if ext.targetType.collectionType>addAll<#else>putAll</#if>( <#if existingTargetNullHandling.valueCheck??>${nullCheckLocalVarName}<#else><@lib.handleAssignment/></#if> );
+      </@lib.nullHandling>
   }
   else {
       <@callTargetWriteAccessor/>
@@ -31,13 +23,9 @@
   assigns the target via the regular target write accessor (usually the setter)
 -->
 <#macro callTargetWriteAccessor>
-  <@lib.handleLocalVarNullCheck needs_explicit_local_var=directAssignment>
-    ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWrite><#if directAssignment><@wrapLocalVarInCollectionInitializer/><#else><@lib.handleWithAssignmentOrNullCheckVar/></#if></@lib.handleWrite>;
-  </@lib.handleLocalVarNullCheck>
-  <#if !ext.defaultValueAssignment?? && !sourcePresenceCheckerReference?? && mapNullToDefault>else {
-    ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWrite><@lib.initTargetObject/></@lib.handleWrite>;
-  }
-  </#if>
+  <@lib.nullHandling handling=nullHandling variableType=nullCheckLocalVarType variableName=(directAssignment || nullHandling.valueCheck??)?then( nullCheckLocalVarName, "" )>
+    ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWrite><#if directAssignment><@wrapLocalVarInCollectionInitializer/><#else><#if nullHandling.valueCheck??>${nullCheckLocalVarName}<#else><@lib.handleAssignment/></#if></#if></@lib.handleWrite>;
+  </@lib.nullHandling>
 </#macro>
 <#--
   wraps the local variable in a collection initializer (new collection, or EnumSet.copyOf)

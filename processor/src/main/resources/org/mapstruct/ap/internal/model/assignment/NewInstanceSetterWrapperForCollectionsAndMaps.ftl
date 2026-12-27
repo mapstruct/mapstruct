@@ -15,9 +15,9 @@
   assigns the target via the regular target write accessor (usually the setter)
 -->
 <#macro callTargetWriteAccessor>
-  <@lib.handleLocalVarNullCheck needs_explicit_local_var=directAssignment>
+  <@lib.nullHandling handling=nullHandling variableType=nullCheckLocalVarType variableName=(directAssignment || nullHandling.valueCheck??)?then( nullCheckLocalVarName, "" )>
       <#if ext.targetType.implementationType??><@includeModel object=ext.targetType.implementationType/><#else><@includeModel object=ext.targetType/></#if> ${instanceVar} = <@includeModel object=newInstance/>();
       ${instanceVar}.<#if ext.targetType.collectionType>addAll<#else>putAll</#if>( ${nullCheckLocalVarName} );
       <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite>${instanceVar}</@lib.handleWrite>;
-  </@lib.handleLocalVarNullCheck>
+  </@lib.nullHandling>
 </#macro>

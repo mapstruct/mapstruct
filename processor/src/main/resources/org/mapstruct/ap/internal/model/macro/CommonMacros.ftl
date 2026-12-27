@@ -70,55 +70,6 @@
     </#if>
 </#macro>
 <#--
-    local macro related to handleLocalVarNullCheck
-    note: the <#elseif setExplicitlyToDefault || setExplicitlyToNull> is only relevant for update mappings
-          the default value takes precedence
--->
-<#macro elseDefaultAssignment>
-    <#if ext.defaultValueAssignment?? >
-      else {
-        <@handeDefaultAssigment/>
-      }
-    <#elseif (setExplicitlyToDefault!false) || (setExplicitlyToNull!false)>
-      else {
-        <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if setExplicitlyToDefault><@lib.initTargetObject/><#else><#if mustCastForNull!false>(<@includeModel object=ext.targetType/>) </#if>${ext.targetType.null}</#if></@lib.handleWrite>;
-      }
-    </#if>
-</#macro>
-<#--
-  macro: handleLocalVarNullCheck
-
-  purpose: macro surrounds nested with either a source presence checker or a null check. It always uses
-           a local variable. Note that the local variable assignemnt is inside the IF statement for the
-           source presence check. Note also, that the else clause is added when applicable (see
-           elseDefaultAssignment).
-
-           requires: caller to implement String:getNullCheckLocalVarName()
-                     caller to implement Type:getNullCheckLocalVarType()
--->
-<#macro handleLocalVarNullCheck needs_explicit_local_var>
-  <#if sourcePresenceCheckerReference??>
-    if ( <@includeModel object=sourcePresenceCheckerReference
-           targetType=ext.targetType
-           sourcePropertyName=ext.sourcePropertyName
-           targetPropertyName=ext.targetPropertyName /> ) {
-      <#if needs_explicit_local_var>
-        <@includeModel object=nullCheckLocalVarType/> ${nullCheckLocalVarName} = <@lib.handleAssignment/>;
-        <#nested>
-      <#else>
-        <#nested>
-      </#if>
-    }
-  <#else>
-    <@includeModel object=nullCheckLocalVarType/> ${nullCheckLocalVarName} = <@lib.handleAssignment/>;
-    if ( ${nullCheckLocalVarName} != null ) {
-      <#nested>
-    }
-  </#if>
-  <@elseDefaultAssignment/>
-</#macro>
-
-<#--
   macro: handleVariableNullCheck
 
   purpose: macro surrounds the nested code with `if ( variableName != null )` when needsCheck is
@@ -137,13 +88,6 @@
     <#nested>
 </#if>
 </#macro>
-<#--
-    Gives the value that needs to be assigned. If there is a sourcePresenceCheckerReference then a direct
-    lib.handleAssignment is done, otherwise nullCheckLocalVarName is used.
-
-    requires:        caller to implement String:getNullCheckLocalVarName()
--->
-<#macro handleWithAssignmentOrNullCheckVar><#if sourcePresenceCheckerReference??><@lib.handleAssignment/><#else>${nullCheckLocalVarName}</#if></#macro>
 <#--
   macro: handleExceptions
 

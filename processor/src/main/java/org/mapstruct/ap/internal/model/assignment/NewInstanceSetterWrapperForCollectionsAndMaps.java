@@ -7,7 +7,6 @@ package org.mapstruct.ap.internal.model.assignment;
 
 import java.util.List;
 
-import org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem;
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.Type;
 import org.mapstruct.ap.internal.model.common.TypeFactory;
@@ -25,18 +24,20 @@ public class NewInstanceSetterWrapperForCollectionsAndMaps extends SetterWrapper
     public NewInstanceSetterWrapperForCollectionsAndMaps(Assignment decoratedAssignment,
         List<Type> thrownTypesToExclude,
         Type targetType,
+        String nullCheckLocalVarName,
         TypeFactory typeFactory,
         boolean fieldAssignment,
-        NullValuePropertyMappingStrategyGem nvpms,
+        NullHandling nullHandling,
         boolean mustCastForNull) {
 
         super(
             decoratedAssignment,
             thrownTypesToExclude,
             targetType,
+            nullCheckLocalVarName,
             typeFactory,
             fieldAssignment,
-            nvpms,
+            nullHandling,
             mustCastForNull
         );
         this.instanceVar = decoratedAssignment.createUniqueVarName( targetType.getName() );

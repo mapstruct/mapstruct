@@ -9,11 +9,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem;
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.Type;
-
-import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 
 /**
  * This wrapper handles the situation were an assignment must be done via a target getter method because there
@@ -29,43 +26,39 @@ import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.
  * @author Sjaak Derksen
  */
 public class GetterWrapperForCollectionsAndMaps extends WrapperForCollectionsAndMaps {
+    private final NullHandling nullHandling;
     private final boolean ignoreMapNull;
 
     public GetterWrapperForCollectionsAndMaps(Assignment decoratedAssignment,
                                               List<Type> thrownTypesToExclude,
                                               Type targetType,
-                                              boolean fieldAssignment) {
-        this( decoratedAssignment, thrownTypesToExclude, targetType, null, fieldAssignment );
-    }
-
-    /**
-     * @param decoratedAssignment source RHS
-     * @param thrownTypesToExclude set of types to exclude from re-throwing
-     * @param targetType the target type
-     * @param fieldAssignment true when this the assignment is to a field rather than via accessors
-     */
-    public GetterWrapperForCollectionsAndMaps(Assignment decoratedAssignment,
-                                              List<Type> thrownTypesToExclude,
-                                              Type targetType,
-                                              NullValuePropertyMappingStrategyGem nvpms,
+                                              String nullCheckLocalVarName,
+                                              NullHandling nullHandling,
+                                              boolean ignoreMapNull,
                                               boolean fieldAssignment) {
 
         super(
             decoratedAssignment,
             thrownTypesToExclude,
             targetType,
+            nullCheckLocalVarName,
             fieldAssignment
         );
-        this.ignoreMapNull = nvpms == IGNORE;
+        this.nullHandling = nullHandling;
+        this.ignoreMapNull = ignoreMapNull;
     }
 
     @Override
     public Set<Type> getImportTypes() {
         Set<Type> imported = new HashSet<>( super.getImportTypes() );
-        if ( getSourcePresenceCheckerReference() == null ) {
+        if ( nullHandling.getValueCheck() != null ) {
             imported.addAll( getNullCheckLocalVarType().getImportTypes() );
         }
         return imported;
+    }
+
+    public NullHandling getNullHandling() {
+        return nullHandling;
     }
 
     public boolean isIgnoreMapNull() {

@@ -26,18 +26,30 @@ public class WrapperForCollectionsAndMaps extends AssignmentWrapper {
     public WrapperForCollectionsAndMaps(Assignment rhs,
                                         List<Type> thrownTypesToExclude,
                                         Type targetType,
+                                        String nullCheckLocalVarName,
                                         boolean fieldAssignment) {
 
         super( rhs, fieldAssignment );
 
         this.thrownTypesToExclude = thrownTypesToExclude;
-        if ( rhs.getType() == AssignmentType.DIRECT && rhs.getSourceType() != null ) {
-            this.nullCheckLocalVarType = rhs.getSourceType();
-        }
-        else {
-            this.nullCheckLocalVarType = targetType;
-        }
-        this.nullCheckLocalVarName =  rhs.createUniqueVarName( nullCheckLocalVarType.getName() );
+        this.nullCheckLocalVarName = nullCheckLocalVarName;
+        this.nullCheckLocalVarType = localVarType( rhs, targetType );
+    }
+
+    /**
+     * Creates the name of the variable for the evaluated collection or map.
+     *
+     * @param rhs the assignment that is evaluated
+     * @param targetType the type of the target property
+     *
+     * @return the unique name of the variable
+     */
+    public static String createLocalVarName(Assignment rhs, Type targetType) {
+        return rhs.createUniqueVarName( localVarType( rhs, targetType ).getName() );
+    }
+
+    private static Type localVarType(Assignment rhs, Type targetType) {
+        return rhs.getType() == AssignmentType.DIRECT && rhs.getSourceType() != null ? rhs.getSourceType() : targetType;
     }
 
     @Override

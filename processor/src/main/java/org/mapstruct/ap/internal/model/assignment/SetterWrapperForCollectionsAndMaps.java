@@ -20,12 +20,14 @@ public class SetterWrapperForCollectionsAndMaps extends WrapperForCollectionsAnd
     public SetterWrapperForCollectionsAndMaps(Assignment decoratedAssignment,
         List<Type> thrownTypesToExclude,
         Type targetType,
+        String nullCheckLocalVarName,
         boolean fieldAssignment) {
 
         super(
             decoratedAssignment,
             thrownTypesToExclude,
             targetType,
+            nullCheckLocalVarName,
             fieldAssignment
         );
     }
