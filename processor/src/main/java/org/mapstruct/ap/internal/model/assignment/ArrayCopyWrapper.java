@@ -21,22 +21,17 @@ public class ArrayCopyWrapper extends AssignmentWrapper {
 
     private final Type arraysType;
     private final Type targetType;
-    private final boolean setExplicitlyToNull;
-    private final boolean setExplicitlyToDefault;
+    private final NullHandling nullHandling;
 
     public ArrayCopyWrapper(Assignment rhs,
-                            String targetPropertyName,
                             Type arraysType,
                             Type targetType,
                             boolean fieldAssignment,
-                            boolean setExplicitlyToNull,
-                            boolean setExplicitlyToDefault) {
+                            NullHandling nullHandling) {
         super( rhs, fieldAssignment );
         this.arraysType = arraysType;
         this.targetType = targetType;
-        rhs.setSourceLocalVarName( rhs.createUniqueVarName( targetPropertyName ) );
-        this.setExplicitlyToDefault = setExplicitlyToDefault;
-        this.setExplicitlyToNull = setExplicitlyToNull;
+        this.nullHandling = nullHandling;
     }
 
     @Override
@@ -47,16 +42,8 @@ public class ArrayCopyWrapper extends AssignmentWrapper {
         return imported;
     }
 
-    public boolean isIncludeSourceNullCheck() {
-        return true;
-    }
-
-    public boolean isSetExplicitlyToNull() {
-        return setExplicitlyToNull;
-    }
-
-    public boolean isSetExplicitlyToDefault() {
-        return setExplicitlyToDefault;
+    public NullHandling getNullHandling() {
+        return nullHandling;
     }
 
     @Override

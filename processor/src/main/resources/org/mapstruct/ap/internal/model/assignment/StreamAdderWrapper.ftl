@@ -9,7 +9,7 @@
 <#import "../macro/CommonMacros.ftl" as lib>
 <@lib.handleExceptions>
     <@lib.sourceLocalVarAssignment/>
-    <@lib.handleSourceReferenceNullCheck>
+    <@lib.nullHandling handling=nullHandling>
         <#if sourceLocalVarName??>${sourceLocalVarName}<#else>${sourceReference}</#if>.forEach( ${ext.targetBeanName}::${ext.targetWriteAccessorName} );
-    </@lib.handleSourceReferenceNullCheck>
+    </@lib.nullHandling>
 </@lib.handleExceptions>

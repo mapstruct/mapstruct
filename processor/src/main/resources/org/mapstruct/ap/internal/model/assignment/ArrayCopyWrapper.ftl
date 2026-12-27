@@ -9,7 +9,7 @@
 <#import "../macro/CommonMacros.ftl" as lib>
 <@lib.handleExceptions>
     <@lib.sourceLocalVarAssignment/>
-    <@lib.handleSourceReferenceNullCheck>
+    <@lib.nullHandling handling=nullHandling>
         <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite>Arrays.copyOf( ${sourceLocalVarName}, ${sourceLocalVarName}.length )</@lib.handleWrite>;
-    </@lib.handleSourceReferenceNullCheck>
+    </@lib.nullHandling>
 </@lib.handleExceptions>
