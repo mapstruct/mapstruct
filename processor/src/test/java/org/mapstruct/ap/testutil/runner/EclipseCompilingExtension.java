@@ -6,6 +6,7 @@
 package org.mapstruct.ap.testutil.runner;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -134,7 +135,7 @@ class EclipseCompilingExtension extends CompilingExtension {
                                                                       String sourceOutputDir,
                                                                       String classOutputDir) {
             JDTCompiler compiler = new JDTCompiler();
-            compiler.enableLogging( new ConsoleLogger( 5, "JDT-Compiler" ) );
+            injectLogger( compiler );
 
             CompilerConfiguration config = new CompilerConfiguration();
 
@@ -164,6 +165,25 @@ class EclipseCompilingExtension extends CompilingExtension {
             return CompilationOutcomeDescriptor.forResult(
                 sourceDir,
                 compilerResult );
+        }
+
+        /**
+         * Injects a logger into the compiler. The JDT compiler of tycho 4.x has a private
+         * {@code @Requirement Logger logger} field that is only set by a plexus/sisu
+         * container. As the tests instantiate the compiler directly, the field is set
+         * reflectively.
+         *
+         * @param compiler the compiler to inject the logger into
+         */
+        private static void injectLogger(JDTCompiler compiler) {
+            try {
+                Field loggerField = JDTCompiler.class.getDeclaredField( "logger" );
+                loggerField.setAccessible( true );
+                loggerField.set( compiler, new ConsoleLogger( 5, "JDT-Compiler" ) );
+            }
+            catch ( ReflectiveOperationException | RuntimeException e ) {
+                throw new IllegalStateException( "Cannot inject the logger into the JDT compiler", e );
+            }
         }
 
         private static String getSourceVersion() {
@@ -272,6 +292,7 @@ class EclipseCompilingExtension extends CompilingExtension {
         Collection<String> whitelist = Arrays.asList(
                 "tycho-compiler",
                 "ecj",
+                "maven-resolver-api",
                 "plexus-compiler-api",
                 "plexus-component-annotations"
         );
