@@ -45,13 +45,6 @@
                                 combine.self="override"></compilerArgument>
                             <compilerId>\${compiler-id}</compilerId>
                         </configuration>
-                        <dependencies>
-                            <dependency>
-                                <groupId>org.eclipse.tycho</groupId>
-                                <artifactId>tycho-compiler-jdt</artifactId>
-                                <version>${org.eclipse.tycho.compiler-jdt.version}</version>
-                            </dependency>
-                        </dependencies>
                     </plugin>
                 </plugins>
             </build>
@@ -85,13 +78,6 @@
                                 </annotationProcessorPath>
                             </annotationProcessorPaths>
                         </configuration>
-                        <dependencies>
-                            <dependency>
-                                <groupId>org.eclipse.tycho</groupId>
-                                <artifactId>tycho-compiler-jdt</artifactId>
-                                <version>${org.eclipse.tycho.compiler-jdt.version}</version>
-                            </dependency>
-                        </dependencies>
                     </plugin>
                 </plugins>
             </build>
@@ -120,6 +106,33 @@
                                 </configuration>
                             </execution>
                         </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!--
+            tycho-compiler-jdt 4.x contains Java 17 bytecode. Adding it to the
+            maven-compiler-plugin only on Java 17+ keeps the Java 8 builds from
+            failing with an UnsupportedClassVersionError while provisioning the
+            compiler plugin realm.
+        -->
+        <profile>
+            <id>eclipse-jdt-compiler-on-jdk17</id>
+            <activation>
+                <jdk>[17,)</jdk>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-compiler-plugin</artifactId>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.eclipse.tycho</groupId>
+                                <artifactId>tycho-compiler-jdt</artifactId>
+                                <version>${org.eclipse.tycho.compiler-jdt.version}</version>
+                            </dependency>
+                        </dependencies>
                     </plugin>
                 </plugins>
             </build>

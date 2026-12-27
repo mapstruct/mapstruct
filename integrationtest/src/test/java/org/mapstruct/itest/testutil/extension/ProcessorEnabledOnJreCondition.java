@@ -30,8 +30,9 @@ public class ProcessorEnabledOnJreCondition implements ExecutionCondition {
 
     @Override
     public ConditionEvaluationResult evaluateExecutionCondition(ExtensionContext context) {
-        // If the max JRE is greater or equal to the current version the test is enabled
-        return processorType.maxJre().compareTo( CURRENT_VERSION ) >= 0 ? ENABLED_ON_CURRENT_JRE :
+        // The test is enabled if the current JRE is within the [min JRE, max JRE] range
+        return processorType.minJre().compareTo( CURRENT_VERSION ) <= 0 &&
+            processorType.maxJre().compareTo( CURRENT_VERSION ) >= 0 ? ENABLED_ON_CURRENT_JRE :
             DISABLED_ON_CURRENT_JRE;
     }
 }

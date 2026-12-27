@@ -36,13 +36,6 @@
                             <compilerId>\${compiler-id}</compilerId>
                             <compilerArgs>--enable-preview</compilerArgs>
                         </configuration>
-                        <dependencies>
-                            <dependency>
-                                <groupId>org.eclipse.tycho</groupId>
-                                <artifactId>tycho-compiler-jdt</artifactId>
-                                <version>${org.eclipse.tycho.compiler-jdt.version}</version>
-                            </dependency>
-                        </dependencies>
                     </plugin>
                 </plugins>
             </build>
