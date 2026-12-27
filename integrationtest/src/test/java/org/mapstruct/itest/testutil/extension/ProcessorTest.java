@@ -47,7 +47,7 @@ public @interface ProcessorTest {
         JAVAC_WITH_PATHS( "javac", JRE.OTHER, "generate-via-compiler-plugin-with-annotation-processor-paths" ),
 
         // tycho-compiler-jdt 4.x contains Java 17 bytecode, so this variant cannot run on Java 8
-        ECLIPSE_JDT( "jdt", JRE.JAVA_8, null, JRE.JAVA_17 );
+        ECLIPSE_JDT( "jdt", JRE.JAVA_21, null, JRE.JAVA_17 );
 
         private final String compilerId;
         private final JRE min;
