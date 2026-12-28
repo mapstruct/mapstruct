@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 
 import org.mapstruct.ap.internal.gem.ConditionStrategyGem;
 import org.mapstruct.ap.internal.model.common.Parameter;
+import org.mapstruct.ap.internal.model.common.ParameterBinding;
 import org.mapstruct.ap.internal.model.common.PresenceCheck;
 import org.mapstruct.ap.internal.model.presence.NullPresenceCheck;
 import org.mapstruct.ap.internal.model.presence.OptionalPresenceCheck;
@@ -49,6 +50,10 @@ public final class PresenceCheckMethodResolver {
 
         if ( matchingMethods.isEmpty() ) {
             return null;
+        }
+
+        if ( matchingMethods.size() > 1 ) {
+            matchingMethods = filterByMaxContextParameters( matchingMethods );
         }
 
         if ( matchingMethods.size() > 1 ) {
@@ -109,6 +114,10 @@ public final class PresenceCheckMethodResolver {
                 return new NullPresenceCheck( sourceParameter.getName() );
             }
             return null;
+        }
+
+        if ( matchingMethods.size() > 1 ) {
+            matchingMethods = filterByMaxContextParameters( matchingMethods );
         }
 
         if ( matchingMethods.size() > 1 ) {
@@ -212,5 +221,33 @@ public final class PresenceCheckMethodResolver {
         availableMethods.addAll( sourceModelMethods );
 
         return availableMethods;
+    }
+
+    private static List<SelectedMethod<SourceMethod>> filterByMaxContextParameters(
+        List<SelectedMethod<SourceMethod>> matchingMethods) {
+        int maxContextParams = 0;
+        for ( SelectedMethod<SourceMethod> candidate : matchingMethods ) {
+            int count = countContextParameters( candidate );
+            if ( count > maxContextParams ) {
+                maxContextParams = count;
+            }
+        }
+        if ( maxContextParams == 0 ) {
+            return matchingMethods;
+        }
+        int finalMax = maxContextParams;
+        return matchingMethods.stream()
+            .filter( candidate -> countContextParameters( candidate ) == finalMax )
+            .collect( Collectors.toList() );
+    }
+
+    private static int countContextParameters(SelectedMethod<SourceMethod> selectedMethod) {
+        int count = 0;
+        for ( ParameterBinding binding : selectedMethod.getParameterBindings() ) {
+            if ( binding.isMappingContext() ) {
+                count++;
+            }
+        }
+        return count;
     }
 }
