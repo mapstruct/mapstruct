@@ -198,7 +198,8 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         fields.addAll( supportingFieldSet );
 
         // handle constructor fragments
-        Set<SupportingConstructorFragment> constructorFragments = new LinkedHashSet<>();
+        Set<SupportingConstructorFragment> constructorFragments = new LinkedHashSet<>(
+            mappingContext.getConstructorFragments() );
         addAllFragmentsIn( mappingContext.getUsedSupportedMappings(), constructorFragments );
 
         Mapper mapper = new Mapper.Builder()

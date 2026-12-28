@@ -112,6 +112,9 @@ public enum Message {
     CONSTANTMAPPING_NO_READ_ACCESSOR_FOR_TARGET_TYPE( "No read accessor found for property \"%s\" in target type." ),
     CONSTANTMAPPING_NON_EXISTING_CONSTANT( "Constant %s doesn't exist in enum type %s for property \"%s\"." ),
 
+    MAPKEYMAPPING_ONLY_MAP_METHODS( "@MapKeyMapping can only be used on map-to-map mapping methods." ),
+    MAPKEYMAPPING_INVALID_KEY( "Invalid map key '%s' for type %s." ),
+    MAPKEYMAPPING_DUPLICATE_SOURCE( "Source map key '%s' is mapped more than once." ),
     MAPMAPPING_CREATE_NOTE( "creating map mapping method implementation for %s.", Diagnostic.Kind.NOTE ),
     MAPMAPPING_KEY_MAPPING_NOT_FOUND( "No implementation can be generated for this method. Found no method nor implicit conversion for mapping source key type to target key type." ),
     MAPMAPPING_VALUE_MAPPING_NOT_FOUND( "No implementation can be generated for this method. Found no method nor implicit conversion for mapping source value type to target value type." ),

@@ -24,6 +24,8 @@ import org.mapstruct.ap.internal.gem.ConditionGem;
 import org.mapstruct.ap.internal.gem.IgnoredGem;
 import org.mapstruct.ap.internal.gem.IgnoredListGem;
 import org.mapstruct.ap.internal.gem.IterableMappingGem;
+import org.mapstruct.ap.internal.gem.MapKeyMappingGem;
+import org.mapstruct.ap.internal.gem.MapKeyMappingsGem;
 import org.mapstruct.ap.internal.gem.MapMappingGem;
 import org.mapstruct.ap.internal.gem.MappingGem;
 import org.mapstruct.ap.internal.gem.MappingsGem;
@@ -287,6 +289,12 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
 
         if ( !isValid ) {
             return null;
+        }
+
+        if ( ( MapKeyMappingGem.instanceOn( method ) != null || MapKeyMappingsGem.instanceOn( method ) != null )
+            && ( sourceParameters.size() != 1 || !sourceParameters.get( 0 ).getType().isMapType()
+                || !resultType.isMapType() ) ) {
+            messager.printMessage( method, Message.MAPKEYMAPPING_ONLY_MAP_METHODS );
         }
 
         ParameterProvidedMethods contextProvidedMethods =

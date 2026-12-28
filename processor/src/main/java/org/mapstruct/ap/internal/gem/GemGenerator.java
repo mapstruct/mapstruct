@@ -24,6 +24,8 @@ import org.mapstruct.InheritConfiguration;
 import org.mapstruct.InheritInverseConfiguration;
 import org.mapstruct.IterableMapping;
 import org.mapstruct.Javadoc;
+import org.mapstruct.MapKeyMapping;
+import org.mapstruct.MapKeyMappings;
 import org.mapstruct.MapMapping;
 import org.mapstruct.Mapper;
 import org.mapstruct.MapperConfig;
@@ -61,6 +63,8 @@ import org.mapstruct.tools.gem.GemDefinition;
 @GemDefinition(IterableMapping.class)
 @GemDefinition(BeanMapping.class)
 @GemDefinition(EnumMapping.class)
+@GemDefinition(MapKeyMapping.class)
+@GemDefinition(MapKeyMappings.class)
 @GemDefinition(MapMapping.class)
 @GemDefinition(SourcePropertyName.class)
 @GemDefinition(SubclassMapping.class)
