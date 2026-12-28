@@ -300,7 +300,9 @@ public class MappingProcessor extends AbstractProcessor {
                     mapperElement
                 );
 
-                processMapperTypeElement( context, mapperElement );
+                if ( !context.isErroneous() ) {
+                    processMapperTypeElement( context, mapperElement );
+                }
             }
             catch ( TypeHierarchyErroneousException thie ) {
                 TypeMirror erroneousType = thie.getType();

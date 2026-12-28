@@ -235,6 +235,13 @@ public class MavenIntegrationTest {
     void usesTypeGenerationTestEclipse() {
     }
 
+    @ProcessorTest(baseDir = "mapperConfigInheritanceTest", processorTypes = {
+        ProcessorTest.ProcessorType.JAVAC,
+        ProcessorTest.ProcessorType.ECLIPSE_JDT
+    })
+    void mapperConfigInheritanceTest() {
+    }
+
     /**
      * Tests usage of MapStruct with faulty provider of AstModifyingAnnotationProcessor.
      */

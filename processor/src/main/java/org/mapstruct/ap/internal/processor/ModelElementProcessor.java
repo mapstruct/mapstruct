@@ -11,6 +11,7 @@ import javax.lang.model.element.TypeElement;
 import javax.tools.Diagnostic.Kind;
 
 import org.mapstruct.ap.internal.model.common.TypeFactory;
+import org.mapstruct.ap.internal.model.source.MapperOptions;
 import org.mapstruct.ap.internal.option.Options;
 import org.mapstruct.ap.internal.util.AccessorNamingUtils;
 import org.mapstruct.ap.internal.util.ElementUtils;
@@ -62,6 +63,8 @@ public interface ModelElementProcessor<P, R> {
         EnumMappingStrategy getEnumMappingStrategy();
 
         Options getOptions();
+
+        MapperOptions getMapperOptions();
 
         VersionInformation getVersionInformation();
 

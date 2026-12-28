@@ -7,10 +7,13 @@ package org.mapstruct.ap.internal.processor;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
@@ -40,6 +43,7 @@ import org.mapstruct.ap.internal.model.common.TypeFactory;
 import org.mapstruct.ap.internal.model.source.BeanMappingOptions;
 import org.mapstruct.ap.internal.model.source.ConditionOptions;
 import org.mapstruct.ap.internal.model.source.EnumMappingOptions;
+import org.mapstruct.ap.internal.model.source.InheritanceCandidate;
 import org.mapstruct.ap.internal.model.source.IterableMappingOptions;
 import org.mapstruct.ap.internal.model.source.MapMappingOptions;
 import org.mapstruct.ap.internal.model.source.MapperOptions;
@@ -50,6 +54,7 @@ import org.mapstruct.ap.internal.model.source.SubclassMappingOptions;
 import org.mapstruct.ap.internal.model.source.SubclassValidator;
 import org.mapstruct.ap.internal.model.source.ValueMappingOptions;
 import org.mapstruct.ap.internal.option.Options;
+import org.mapstruct.ap.internal.processor.PrototypeMethodCollector.PrototypeMethod;
 import org.mapstruct.ap.internal.util.AccessorNamingUtils;
 import org.mapstruct.ap.internal.util.AnnotationProcessingException;
 import org.mapstruct.ap.internal.util.ElementUtils;
@@ -103,10 +108,10 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
 
         this.messager.note( 0, Message.PROCESSING_NOTE, mapperTypeElement );
 
-        MapperOptions mapperOptions = MapperOptions.getInstanceOn( mapperTypeElement, context.getOptions() );
+        MapperOptions mapperOptions = context.getMapperOptions();
 
-        if ( mapperOptions.hasMapperConfig() ) {
-            this.messager.note( 0, Message.CONFIG_NOTE, mapperOptions.mapperConfigType().asElement().getSimpleName() );
+        for ( DeclaredType mapperConfig : mapperOptions.mapperConfigTypes() ) {
+            this.messager.note( 0, Message.CONFIG_NOTE, mapperConfig.asElement().getSimpleName() );
         }
 
         if ( !mapperOptions.isValid() ) {
@@ -116,7 +121,7 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
                 mapperOptions.getAnnotationMirror() );
         }
 
-        List<SourceMethod> prototypeMethods = retrievePrototypeMethods( mapperTypeElement, mapperOptions );
+        List<InheritanceCandidate> prototypeMethods = retrievePrototypeMethods( mapperTypeElement, mapperOptions );
         return retrieveMethods(
             typeFactory.getType( mapperTypeElement.asType() ),
             mapperTypeElement,
@@ -130,41 +135,36 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
         return 1;
     }
 
-    private List<SourceMethod> retrievePrototypeMethods(TypeElement mapperTypeElement,
+    private List<InheritanceCandidate> retrievePrototypeMethods(TypeElement mapperTypeElement,
             MapperOptions mapperAnnotation) {
-        if ( !mapperAnnotation.hasMapperConfig() ) {
+        if ( mapperAnnotation.mapperConfigTypes().isEmpty() ) {
             return Collections.emptyList();
         }
 
-        TypeElement typeElement = asTypeElement( mapperAnnotation.mapperConfigType() );
-        List<SourceMethod> methods = new ArrayList<>();
-        for ( ExecutableElement executable : elementUtils.getAllEnclosedExecutableElements( typeElement ) ) {
-
-            if ( executable.isDefault() || executable.getModifiers().contains( Modifier.STATIC ) ) {
-                // skip the default and static methods because these are not prototypes.
-                continue;
-            }
-
-            ExecutableType methodType = typeFactory.getMethodType( mapperAnnotation.mapperConfigType(), executable );
+        PrototypeMethodCollector collector = new PrototypeMethodCollector( elementUtils, typeUtils );
+        List<PrototypeMethod> prototypes = collector.collect( mapperAnnotation.mapperConfigTypes() );
+        Map<ExecutableElement, DeclaredMappingOptions> declarations = new HashMap<>();
+        List<InheritanceCandidate> methods = new ArrayList<>( prototypes.size() );
+        for ( PrototypeMethod prototype : prototypes ) {
+            ExecutableElement executable = prototype.getExecutable();
+            ExecutableType methodType = typeFactory.getMethodType( prototype.getConfigType(), executable );
             List<Parameter> parameters = typeFactory.getParameters( methodType, executable );
-            boolean containsTargetTypeParameter = SourceMethod.containsTargetTypeParameter( parameters );
+            Type returnType = typeFactory.getReturnType( methodType );
+            Function<FormattingMessager, SourceMethod> methodFactory = signatureMessager ->
+                getMethodRequiringImplementation( methodType, executable, parameters, returnType, mapperAnnotation,
+                    Collections.emptyList(), mapperTypeElement, signatureMessager, declarations );
 
-            // prototype methods don't have prototypes themselves
-            List<SourceMethod> prototypeMethods = Collections.emptyList();
-
-            SourceMethod method =
-                getMethodRequiringImplementation(
-                    methodType,
-                    executable,
-                    parameters,
-                    containsTargetTypeParameter,
-                    mapperAnnotation,
-                    prototypeMethods,
-                    mapperTypeElement
-                );
-
-            if ( method != null ) {
-                methods.add( method );
+            if ( !prototype.getSpecializations().isEmpty() ) {
+                // Erasure can invalidate a signature or its @Context methods even when a specialization is valid.
+                methods.add( InheritanceCandidate.forRawPrototype(
+                    executable, parameters, returnType, prototype.getSpecializations(), methodFactory
+                ) );
+            }
+            else {
+                SourceMethod method = methodFactory.apply( messager );
+                if ( method != null ) {
+                    methods.add( InheritanceCandidate.forMethod( method ) );
+                }
             }
         }
 
@@ -182,7 +182,8 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
      * @return All mapping methods declared by the given type
      */
     private List<SourceMethod> retrieveMethods(Type usedMapperType, TypeElement mapperToImplement,
-                                               MapperOptions mapperOptions, List<SourceMethod> prototypeMethods) {
+                                               MapperOptions mapperOptions,
+                                               List<InheritanceCandidate> prototypeMethods) {
         List<SourceMethod> methods = new ArrayList<>();
 
         TypeElement usedMapper = usedMapperType.getTypeElement();
@@ -232,24 +233,25 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
                                    ExecutableElement method,
                                    TypeElement mapperToImplement,
                                    MapperOptions mapperOptions,
-                                   List<SourceMethod> prototypeMethods) {
+                                   List<InheritanceCandidate> prototypeMethods) {
         TypeElement usedMapper = usedMapperType.getTypeElement();
         ExecutableType methodType = typeFactory.getMethodType( (DeclaredType) usedMapperType.getTypeMirror(), method );
         List<Parameter> parameters = typeFactory.getParameters( methodType, method );
         Type returnType = typeFactory.getReturnType( methodType );
 
         boolean methodRequiresImplementation = method.getModifiers().contains( Modifier.ABSTRACT );
-        boolean containsTargetTypeParameter = SourceMethod.containsTargetTypeParameter( parameters );
 
         //add method with property mappings if an implementation needs to be generated
         if ( ( usedMapper.equals( mapperToImplement ) ) && methodRequiresImplementation ) {
             return getMethodRequiringImplementation( methodType,
                 method,
                 parameters,
-                containsTargetTypeParameter,
+                returnType,
                 mapperOptions,
                 prototypeMethods,
-                mapperToImplement );
+                mapperToImplement,
+                messager,
+                null );
         }
         // otherwise add reference to existing mapper method
         else if ( isValidReferencedMethod( parameters ) || isValidFactoryMethod( method, parameters, returnType )
@@ -264,66 +266,48 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
 
     private SourceMethod getMethodRequiringImplementation(ExecutableType methodType, ExecutableElement method,
             List<Parameter> parameters,
-            boolean containsTargetTypeParameter,
+            Type returnType,
             MapperOptions mapperOptions,
-            List<SourceMethod> prototypeMethods,
-            TypeElement mapperToImplement) {
-        Type returnType = typeFactory.getReturnType( methodType );
-        List<Type> exceptionTypes = typeFactory.getThrownTypes( methodType );
+            List<InheritanceCandidate> prototypeMethods,
+            TypeElement mapperToImplement,
+            FormattingMessager signatureMessager,
+            Map<ExecutableElement, DeclaredMappingOptions> prototypeDeclarations) {
         List<Parameter> sourceParameters = Parameter.getSourceParameters( parameters );
         List<Parameter> contextParameters = Parameter.getContextParameters( parameters );
         Parameter targetParameter = extractTargetParameter( parameters );
         Type resultType = selectResultType( returnType, targetParameter );
 
-        boolean isValid = checkParameterAndReturnType(
+        Message signatureError = checkParameterAndReturnType(
             method,
             sourceParameters,
             targetParameter,
             contextParameters,
             resultType,
             returnType,
-            containsTargetTypeParameter
+            SourceMethod.containsTargetTypeParameter( parameters )
         );
 
-        if ( !isValid ) {
+        if ( signatureError != null ) {
+            signatureMessager.printMessage( method, signatureError );
             return null;
         }
 
         ParameterProvidedMethods contextProvidedMethods =
             retrieveContextProvidedMethods( contextParameters, mapperToImplement, mapperOptions );
 
-        BeanMappingOptions beanMappingOptions = BeanMappingOptions.getInstanceOn(
-            BeanMappingGem.instanceOn( method ),
-            mapperOptions,
-            method,
-            messager,
-            typeUtils,
-            typeFactory );
-
-        Set<MappingOptions> mappingOptions = getMappings( method, beanMappingOptions );
-
-        IterableMappingOptions iterableMappingOptions = IterableMappingOptions.fromGem(
-            IterableMappingGem.instanceOn( method ),
-            mapperOptions,
-            method,
-            messager,
-            typeUtils
-        );
-
-        MapMappingOptions mapMappingOptions = MapMappingOptions.fromGem(
-            MapMappingGem.instanceOn( method ),
-            mapperOptions,
-            method,
-            messager,
-            typeUtils
-        );
-
-        EnumMappingOptions enumMappingOptions = EnumMappingOptions.getInstanceOn(
-            method,
-            mapperOptions,
-            enumTransformationStrategies,
-            messager
-        );
+        DeclaredMappingOptions declared;
+        Set<MappingOptions> mappings;
+        if ( prototypeDeclarations == null ) {
+            declared = new DeclaredMappingOptions( method, mapperOptions );
+            mappings = declared.mappings;
+        }
+        else {
+            // Different signatures of one prototype share annotations, but inheritance modifies each mapping set.
+            declared = prototypeDeclarations.computeIfAbsent(
+                method, m -> new DeclaredMappingOptions( m, mapperOptions )
+            );
+            mappings = new LinkedHashSet<>( declared.mappings );
+        }
 
         // We want to get as much error reporting as possible.
         // If targetParameter is not null it means we have an update method
@@ -332,7 +316,7 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
             sourceParameters,
             targetParameter != null ? null : resultType,
             method,
-            beanMappingOptions,
+            declared.beanMapping,
             subclassValidator
         );
 
@@ -340,14 +324,14 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
             .setExecutable( method )
             .setParameters( parameters )
             .setReturnType( returnType )
-            .setExceptionTypes( exceptionTypes )
+            .setExceptionTypes( typeFactory.getThrownTypes( methodType ) )
             .setMapper( mapperOptions )
-            .setBeanMappingOptions( beanMappingOptions )
-            .setMappingOptions( mappingOptions )
-            .setIterableMappingOptions( iterableMappingOptions )
-            .setMapMappingOptions( mapMappingOptions )
-            .setValueMappingOptionss( getValueMappings( method ) )
-            .setEnumMappingOptions( enumMappingOptions )
+            .setBeanMappingOptions( declared.beanMapping )
+            .setMappingOptions( mappings )
+            .setIterableMappingOptions( declared.iterableMapping )
+            .setMapMappingOptions( declared.mapMapping )
+            .setValueMappingOptionss( new ArrayList<>( declared.valueMappings ) )
+            .setEnumMappingOptions( declared.enumMapping )
             .setSubclassMappings( subclassMappingOptions )
             .setSubclassValidator( subclassValidator )
             .setTypeUtils( typeUtils )
@@ -512,115 +496,97 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
         }
     }
 
-    private boolean checkParameterAndReturnType(ExecutableElement method, List<Parameter> sourceParameters,
+    private Message checkParameterAndReturnType(ExecutableElement method, List<Parameter> sourceParameters,
                                                 Parameter targetParameter, List<Parameter> contextParameters,
                                                 Type resultType, Type returnType, boolean containsTargetTypeParameter) {
         if ( sourceParameters.isEmpty() ) {
-            messager.printMessage( method, Message.RETRIEVAL_NO_INPUT_ARGS );
-            return false;
+            return Message.RETRIEVAL_NO_INPUT_ARGS;
         }
 
         if ( targetParameter != null
             && ( sourceParameters.size() + contextParameters.size() + 1 != method.getParameters().size() ) ) {
-            messager.printMessage( method, Message.RETRIEVAL_DUPLICATE_MAPPING_TARGETS );
-            return false;
+            return Message.RETRIEVAL_DUPLICATE_MAPPING_TARGETS;
         }
 
         if ( isVoid( resultType ) ) {
-            messager.printMessage( method, Message.RETRIEVAL_VOID_MAPPING_METHOD );
-            return false;
+            return Message.RETRIEVAL_VOID_MAPPING_METHOD;
         }
 
         if ( returnType.getTypeMirror().getKind() != TypeKind.VOID &&
                         !resultType.isAssignableTo( returnType ) &&
                         !resultType.isAssignableTo( typeFactory.effectiveResultTypeFor( returnType, null ) ) ) {
-            messager.printMessage( method, Message.RETRIEVAL_NON_ASSIGNABLE_RESULTTYPE );
-            return false;
+            return Message.RETRIEVAL_NON_ASSIGNABLE_RESULTTYPE;
         }
 
         for ( Parameter sourceParameter : sourceParameters ) {
             if ( sourceParameter.getType().isTypeVar() ) {
-                messager.printMessage( method, Message.RETRIEVAL_TYPE_VAR_SOURCE );
-                return false;
+                return Message.RETRIEVAL_TYPE_VAR_SOURCE;
             }
         }
 
         Set<Type> contextParameterTypes = new HashSet<>();
         for ( Parameter contextParameter : contextParameters ) {
             if ( !contextParameterTypes.add( contextParameter.getType() ) ) {
-                messager.printMessage( method, Message.RETRIEVAL_CONTEXT_PARAMS_WITH_SAME_TYPE );
-                return false;
+                return Message.RETRIEVAL_CONTEXT_PARAMS_WITH_SAME_TYPE;
             }
         }
 
         if ( returnType.isTypeVar() || resultType.isTypeVar() ) {
-                messager.printMessage( method, Message.RETRIEVAL_TYPE_VAR_RESULT );
-                return false;
+            return Message.RETRIEVAL_TYPE_VAR_RESULT;
         }
 
         if ( sourceParameters.size() == 1 ) {
             Type parameterType = sourceParameters.get( 0 ).getType();
 
             if ( !parameterType.isIterableOrStreamType() && resultType.isStreamOrIterableFromJavaStdLib() ) {
-                messager.printMessage( method, Message.RETRIEVAL_NON_ITERABLE_TO_ITERABLE );
-                return false;
+                return Message.RETRIEVAL_NON_ITERABLE_TO_ITERABLE;
             }
 
             if ( !parameterType.isIterableOrStreamType() && resultType.isArrayType() ) {
-                messager.printMessage( method, Message.RETRIEVAL_NON_ITERABLE_TO_ARRAY );
-                return false;
+                return Message.RETRIEVAL_NON_ITERABLE_TO_ARRAY;
             }
 
             if ( parameterType.isPrimitive() ) {
-                messager.printMessage( method, Message.RETRIEVAL_PRIMITIVE_PARAMETER );
-                return false;
+                return Message.RETRIEVAL_PRIMITIVE_PARAMETER;
             }
 
             for ( Type typeParameter : parameterType.getTypeParameters() ) {
                 if ( typeParameter.hasSuperBound() ) {
-                    messager.printMessage( method, Message.RETRIEVAL_WILDCARD_SUPER_BOUND_SOURCE );
-                    return false;
+                    return Message.RETRIEVAL_WILDCARD_SUPER_BOUND_SOURCE;
                 }
 
                 if ( typeParameter.isTypeVar() ) {
-                    messager.printMessage( method, Message.RETRIEVAL_TYPE_VAR_SOURCE );
-                    return false;
+                    return Message.RETRIEVAL_TYPE_VAR_SOURCE;
                 }
             }
         }
 
         if ( containsTargetTypeParameter ) {
-            messager.printMessage( method, Message.RETRIEVAL_MAPPING_HAS_TARGET_TYPE_PARAMETER );
-            return false;
+            return Message.RETRIEVAL_MAPPING_HAS_TARGET_TYPE_PARAMETER;
         }
 
         if ( resultType.isPrimitive() ) {
-            messager.printMessage( method, Message.RETRIEVAL_PRIMITIVE_RETURN );
-            return false;
+            return Message.RETRIEVAL_PRIMITIVE_RETURN;
         }
 
         for ( Type typeParameter : resultType.getTypeParameters() ) {
             if ( typeParameter.isTypeVar() ) {
-                messager.printMessage( method, Message.RETRIEVAL_TYPE_VAR_RESULT );
-                return false;
+                return Message.RETRIEVAL_TYPE_VAR_RESULT;
             }
             if ( typeParameter.hasExtendsBound() ) {
-                messager.printMessage( method, Message.RETRIEVAL_WILDCARD_EXTENDS_BOUND_RESULT );
-                return false;
+                return Message.RETRIEVAL_WILDCARD_EXTENDS_BOUND_RESULT;
             }
         }
 
         if ( Executables.isAfterMappingMethod( method ) ) {
-            messager.printMessage( method, Message.RETRIEVAL_AFTER_METHOD_NOT_IMPLEMENTED );
-            return false;
+            return Message.RETRIEVAL_AFTER_METHOD_NOT_IMPLEMENTED;
         }
 
         if ( Executables.isBeforeMappingMethod( method ) ) {
-            messager.printMessage( method, Message.RETRIEVAL_BEFORE_METHOD_NOT_IMPLEMENTED );
-            return false;
+            return Message.RETRIEVAL_BEFORE_METHOD_NOT_IMPLEMENTED;
         }
 
-        return true;
+        return null;
     }
 
     /**
@@ -663,6 +629,32 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
 
     private Set<ConditionOptions> getConditionOptions(ExecutableElement method, List<Parameter> parameters) {
         return new MetaConditions( parameters ).getProcessedAnnotations( method );
+    }
+
+    private class DeclaredMappingOptions {
+        private final BeanMappingOptions beanMapping;
+        private final Set<MappingOptions> mappings;
+        private final IterableMappingOptions iterableMapping;
+        private final MapMappingOptions mapMapping;
+        private final EnumMappingOptions enumMapping;
+        private final Set<ValueMappingOptions> valueMappings;
+
+        DeclaredMappingOptions(ExecutableElement method, MapperOptions mapperOptions) {
+            beanMapping = BeanMappingOptions.getInstanceOn(
+                BeanMappingGem.instanceOn( method ), mapperOptions, method, messager, typeUtils, typeFactory
+            );
+            mappings = getMappings( method, beanMapping );
+            iterableMapping = IterableMappingOptions.fromGem(
+                IterableMappingGem.instanceOn( method ), mapperOptions, method, messager, typeUtils
+            );
+            mapMapping = MapMappingOptions.fromGem(
+                MapMappingGem.instanceOn( method ), mapperOptions, method, messager, typeUtils
+            );
+            enumMapping = EnumMappingOptions.getInstanceOn(
+                method, mapperOptions, enumTransformationStrategies, messager
+            );
+            valueMappings = new RepeatValueMappings().getProcessedAnnotations( method );
+        }
     }
 
     private class RepeatableMappings extends RepeatableAnnotations<MappingGem, MappingsGem, MappingOptions> {
@@ -763,19 +755,6 @@ public class MethodRetrievalProcessor implements ModelElementProcessor<Void, Lis
                                                 resultType,
                                                 validator );
         }
-    }
-
-    /**
-     * Retrieves the mappings configured via {@code @ValueMapping} from the given
-     * method.
-     *
-     * @param method The method of interest
-     *
-     * @return The mappings for the given method, keyed by target property name
-     */
-    private List<ValueMappingOptions> getValueMappings(ExecutableElement method) {
-        Set<ValueMappingOptions> processedAnnotations = new RepeatValueMappings().getProcessedAnnotations( method );
-        return new ArrayList<>(processedAnnotations);
     }
 
     private class RepeatValueMappings

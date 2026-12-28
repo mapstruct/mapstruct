@@ -96,7 +96,7 @@ Reverse mapping of nested source properties is experimental as of the 1.1.0.Beta
 
 MapStruct offers the possibility to define a shared configuration by pointing to a central interface annotated with `@MapperConfig`. For a mapper to use the shared configuration, the configuration interface needs to be defined in the `@Mapper#config` property.
 
-The `@MapperConfig` annotation has the same attributes as the `@Mapper` annotation. Any attributes not given via `@Mapper` will be inherited from the shared configuration. Attributes specified in `@Mapper` take precedence over the attributes specified via the referenced configuration class. List properties such as `uses` are simply combined:
+The `@MapperConfig` annotation contains configuration attributes shared with the `@Mapper` annotation. A mapper inherits attributes from the referenced configuration when they are not explicitly given via `@Mapper`. The `uses` and `imports` lists are combined.
 
 .Mapper configuration class and mapper using it
 ====
@@ -161,7 +161,53 @@ public interface SourceTargetMapper {
 
 The attributes `@Mapper#mappingInheritanceStrategy()` / `@MapperConfig#mappingInheritanceStrategy()` configure when the method-level mapping configuration annotations are inherited from prototype methods in the interface to methods in the mapper:
 
-* `EXPLICIT` (default): the configuration will only be inherited, if the target mapping method is annotated with `@InheritConfiguration` and the source and target types are assignable to the corresponding types of the prototype method, all as described in <<mapping-configuration-inheritance>>.
+* `EXPLICIT` (default) requires `@InheritConfiguration` for a forward mapping or `@InheritInverseConfiguration` for a reverse mapping. The source and target types must match the prototype in the corresponding direction.
 * `AUTO_INHERIT_FROM_CONFIG`: the configuration will be inherited automatically, if the source and target types of the target mapping method are assignable to the corresponding types of the prototype method. If multiple prototype methods match, the ambiguity must be resolved using `@InheritConfiguration(name = ...)` which will cause `AUTO_INHERIT_FROM_CONFIG` to be ignored.
 * `AUTO_INHERIT_REVERSE_FROM_CONFIG`: the inverse configuration will be inherited automatically, if the source and target types of the target mapping method are assignable to the corresponding types of the prototype method. If multiple prototype methods match, the ambiguity must be resolved using `@InheritInverseConfiguration(name = ...)` which will cause ``AUTO_INHERIT_REVERSE_FROM_CONFIG` to be ignored.
 * `AUTO_INHERIT_ALL_FROM_CONFIG`: both the configuration and the inverse configuration will be inherited automatically. The same rules apply as for `AUTO_INHERIT_FROM_CONFIG` or `AUTO_INHERIT_REVERSE_FROM_CONFIG`.
+
+[[mapper-config-inheritance]]
+==== Inheriting shared configurations
+
+A shared configuration can reference another configuration via `@MapperConfig#config`. Each configuration can reference a single parent, and a chain of parent configurations can span multiple levels. The chain must be acyclic.
+
+MapStruct first checks `@Mapper`, then follows the `config` references from the nearest configuration to the root. The first explicit setting wins, even if it equals the annotation's default value. For settings with a corresponding <<configuration-options,processor option>>, such as `unmappedTargetPolicy`, the processor option supplies the default if the entire chain leaves the setting unspecified.
+
+MapStruct combines the `uses` and `imports` lists in the same order. An empty list leaves the inherited entries available.
+
+For <<mapping-result-for-null-collection-or-map-arguments,iterable and map mappings>>, MapStruct checks the specific strategy (`nullValueIterableMappingStrategy` or `nullValueMapMappingStrategy`) and then `nullValueMappingStrategy` at each level before moving to the parent. For example, a child that sets `nullValueMappingStrategy = RETURN_NULL` overrides a parent's `nullValueIterableMappingStrategy = RETURN_DEFAULT`.
+
+.Mapper using a configuration that references another configuration
+====
+[source, java, linenums]
+[subs="verbatim,attributes"]
+----
+@MapperConfig(
+    config = CentralConfig.class,
+    collectionMappingStrategy = CollectionMappingStrategy.ADDER_PREFERRED
+)
+public interface CarMappingConfig {
+}
+
+@Mapper(config = CarMappingConfig.class, uses = CustomMapperViaMapper.class)
+public interface CarMapper {
+
+    @InheritConfiguration(name = "anyDtoToEntity")
+    @Mapping(target = "numberOfSeats", source = "seatCount")
+    Car toCar(CarDto car);
+}
+----
+====
+
+In this example, `CarMapper` inherits the reporting policy, referenced mappers and prototype from `CentralConfig`, and the collection mapping strategy from `CarMappingConfig`.
+
+MapStruct inherits annotation attributes along explicit `config` references. Java class and interface inheritance also makes prototype methods available to the mapper. MapStruct respects Java method overrides and counts the same prototype reached through several configuration paths with the same type arguments only once.
+
+For example, suppose `BaseConfig<S extends BaseDto, T extends BaseEntity>` declares a prototype `T toEntity(S dto)`. A configuration can both reference `BaseConfig.class` via `config` and extend `BaseConfig<CarDto, Car>`. If the child overrides `Car toEntity(CarDto dto)`, MapStruct selects the prototype for each mapping method at compile time:
+
+* For `Car toCar(CarDto dto)`, the override takes precedence. It also applies when the declared source and result types are subtypes of `CarDto` and `Car`, respectively.
+* For `BaseEntity map(BaseDto dto)`, the override does not apply. The explicit `config` reference still provides the parent prototype with its erased signature `BaseEntity toEntity(BaseDto dto)`.
+
+The same selection rules apply to automatic and explicit inheritance, including inverse mappings. Without the explicit `config` reference, Java inheritance alone exposes only the override.
+
+If several distinct prototypes or different specializations match, the existing rules for explicit and automatic mapping inheritance apply. The distance of a configuration from the mapper does not resolve an ambiguity.

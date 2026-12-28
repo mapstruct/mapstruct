@@ -111,6 +111,22 @@ public class SpringConstructorMapperTest {
                 "    public CustomerSpringConstructorMapperImpl(GenderSpringConstructorMapper" );
     }
 
+    @ProcessorTest
+    @IssueKey("263")
+    @WithClasses({ ChainedSpringConstructorConfig.class, ChainedSpringConstructorMapper.class })
+    public void shouldInheritSpringConstructorInjectionFromParentConfiguration() {
+        ChainedSpringConstructorMapper mapper = context.getBean( ChainedSpringConstructorMapper.class );
+        CustomerEntity customer = new CustomerEntity();
+        customer.setGender( Gender.MALE );
+
+        assertThat( mapper.asTarget( customer ).getGender() ).isEqualTo( GenderDto.M );
+        generatedSource.forMapper( ChainedSpringConstructorMapper.class )
+            .content()
+            .contains( "private final GenderSpringConstructorMapper" )
+            .contains( "@Autowired" + lineSeparator() +
+                "    public ChainedSpringConstructorMapperImpl(GenderSpringConstructorMapper" );
+    }
+
     private Date createDate(String date) throws ParseException {
         SimpleDateFormat sdf = new SimpleDateFormat( "dd-M-yyyy hh:mm:ss" );
         return sdf.parse( date );

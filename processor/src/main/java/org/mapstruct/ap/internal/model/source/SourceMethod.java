@@ -55,7 +55,7 @@ public class SourceMethod implements Method {
     private final List<Type> exceptionTypes;
     private final MappingMethodOptions mappingMethodOptions;
     private final ConditionMethodOptions conditionMethodOptions;
-    private final List<SourceMethod> prototypeMethods;
+    private final List<InheritanceCandidate> prototypeMethods;
     private final Type mapperToImplement;
 
     private final List<Parameter> sourceParameters;
@@ -65,8 +65,8 @@ public class SourceMethod implements Method {
 
     private List<String> parameterNames;
 
-    private List<SourceMethod> applicablePrototypeMethods;
-    private List<SourceMethod> applicableReversePrototypeMethods;
+    private List<InheritanceCandidate> applicablePrototypeMethods;
+    private List<InheritanceCandidate> applicableReversePrototypeMethods;
 
     private final MappingType mappingType;
     private final boolean hasObjectFactoryAnnotation;
@@ -98,7 +98,7 @@ public class SourceMethod implements Method {
         private TypeUtils typeUtils;
         private TypeFactory typeFactory = null;
         private MapperOptions mapper = null;
-        private List<SourceMethod> prototypeMethods = Collections.emptyList();
+        private List<InheritanceCandidate> prototypeMethods = Collections.emptyList();
         private List<ValueMappingOptions> valueMappings;
         private EnumMappingOptions enumMappingOptions;
         private ParameterProvidedMethods contextProvidedMethods;
@@ -190,7 +190,7 @@ public class SourceMethod implements Method {
             return this;
         }
 
-        public Builder setPrototypeMethods(List<SourceMethod> prototypeMethods) {
+        public Builder setPrototypeMethods(List<InheritanceCandidate> prototypeMethods) {
             this.prototypeMethods = prototypeMethods;
             return this;
         }
@@ -285,25 +285,27 @@ public class SourceMethod implements Method {
         this.mapperToImplement = builder.definingType;
 
         this.verboseLogging = builder.verboseLogging;
-        this.mappingType = getMappingType();
+        this.mappingType = getMappingType(
+            sourceParameters,
+            getResultType(),
+            !mappingMethodOptions.getMappings().isEmpty()
+        );
         this.nullability = getNullability( builder.nullability );
     }
 
-    private MappingType getMappingType() {
-        if ( getSourceParameters().size() != 1 ) {
-            return  MappingType.BEAN_MAPPING;
+    private static MappingType getMappingType(List<Parameter> sourceParameters, Type resultType, boolean hasMappings) {
+        if ( sourceParameters.size() != 1 ) {
+            return MappingType.BEAN_MAPPING;
         }
-        Type mappingSourceType = getMappingSourceType();
-        Type resultType = getResultType();
+        Type mappingSourceType = first( sourceParameters ).getType();
         if ( mappingSourceType.isIterableType() && resultType.isIterableType() ) {
             return MappingType.ITERABLE_MAPPING;
         }
         if ( mappingSourceType.isMapType() && resultType.isMapType() ) {
             return MappingType.MAP_MAPPING;
         }
-        if ( isEnumMapping( this ) ) {
-            return mappingMethodOptions.getMappings().isEmpty() ?
-                    MappingType.VALUE_MAPPING :  MappingType.REMOVED_ENUM_MAPPING;
+        if ( isEnumMapping( mappingSourceType, resultType ) ) {
+            return hasMappings ? MappingType.REMOVED_ENUM_MAPPING : MappingType.VALUE_MAPPING;
         }
         if ( mappingSourceType.isIterableType() && resultType.isStreamType()
                 || mappingSourceType.isStreamType() && resultType.isIterableType()
@@ -422,22 +424,30 @@ public class SourceMethod implements Method {
         return accessibility;
     }
 
-    public boolean inverses(SourceMethod method) {
-        return method.getDeclaringMapper() == null
-            && method.isAbstract()
-            && getSourceParameters().size() == 1 && method.getSourceParameters().size() == 1
-            && getMappingSourceType().isAssignableTo( method.getResultType() )
-            && getResultType().isAssignableTo( first( method.getSourceParameters() ).getType() );
+    public boolean inverses(InheritanceCandidate candidate) {
+        return candidate.isInheritable()
+            && getSourceParameters().size() == 1 && candidate.getSourceParameters().size() == 1
+            && getMappingSourceType().isAssignableTo( candidate.getResultType() )
+            && getResultType().isAssignableTo( first( candidate.getSourceParameters() ).getType() );
     }
 
-    public boolean canInheritFrom(SourceMethod method) {
-        return method.getDeclaringMapper() == null
-            && method.isAbstract()
-            && isMapMapping() == method.isMapMapping()
-            && isIterableMapping() == method.isIterableMapping()
-            && isEnumMapping( this ) == isEnumMapping( method )
-            && getResultType().isAssignableTo( method.getResultType() )
-            && allParametersAreAssignable( getSourceParameters(), method.getSourceParameters() );
+    public boolean canInheritFrom(InheritanceCandidate candidate) {
+        return candidate.isInheritable()
+            && hasCompatibleMappingType( candidate )
+            && getResultType().isAssignableTo( candidate.getResultType() )
+            && allParametersAreAssignable( getSourceParameters(), candidate.getSourceParameters() );
+    }
+
+    private boolean hasCompatibleMappingType(InheritanceCandidate candidate) {
+        SourceMethod method = candidate.getResolvedMethod();
+        MappingType type = method == null
+            ? getMappingType( candidate.getSourceParameters(), candidate.getResultType(), false )
+            : method.mappingType;
+        boolean enumMapping = candidate.getSourceParameters().size() == 1
+            && isEnumMapping( first( candidate.getSourceParameters() ).getType(), candidate.getResultType() );
+        return isMapMapping() == ( type == MappingType.MAP_MAPPING )
+            && isIterableMapping() == ( type == MappingType.ITERABLE_MAPPING )
+            && isEnumMapping( this ) == enumMapping;
     }
 
     @Override
@@ -509,29 +519,31 @@ public class SourceMethod implements Method {
         return sb.toString();
     }
 
-    public List<SourceMethod> getApplicablePrototypeMethods() {
+    public List<InheritanceCandidate> getApplicablePrototypeMethods() {
         if ( applicablePrototypeMethods == null ) {
-            applicablePrototypeMethods = new ArrayList<>();
+            List<InheritanceCandidate> applicable = new ArrayList<>();
 
-            for ( SourceMethod prototype : prototypeMethods ) {
+            for ( InheritanceCandidate prototype : prototypeMethods ) {
                 if ( canInheritFrom( prototype ) ) {
-                    applicablePrototypeMethods.add( prototype );
+                    applicable.add( prototype );
                 }
             }
+            applicablePrototypeMethods = Collections.unmodifiableList( applicable );
         }
 
         return applicablePrototypeMethods;
     }
 
-    public List<SourceMethod> getApplicableReversePrototypeMethods() {
+    public List<InheritanceCandidate> getApplicableReversePrototypeMethods() {
         if ( applicableReversePrototypeMethods == null ) {
-            applicableReversePrototypeMethods = new ArrayList<>();
+            List<InheritanceCandidate> applicable = new ArrayList<>();
 
-            for ( SourceMethod prototype : prototypeMethods ) {
+            for ( InheritanceCandidate prototype : prototypeMethods ) {
                 if ( inverses( prototype ) ) {
-                    applicableReversePrototypeMethods.add( prototype );
+                    applicable.add( prototype );
                 }
             }
+            applicableReversePrototypeMethods = Collections.unmodifiableList( applicable );
         }
 
         return applicableReversePrototypeMethods;

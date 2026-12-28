@@ -53,6 +53,7 @@ import org.mapstruct.ap.internal.model.ValueMappingMethod;
 import org.mapstruct.ap.internal.model.common.FormattingParameters;
 import org.mapstruct.ap.internal.model.common.Type;
 import org.mapstruct.ap.internal.model.common.TypeFactory;
+import org.mapstruct.ap.internal.model.source.InheritanceCandidate;
 import org.mapstruct.ap.internal.model.source.MapperOptions;
 import org.mapstruct.ap.internal.model.source.MappingMethodOptions;
 import org.mapstruct.ap.internal.model.source.Method;
@@ -73,6 +74,7 @@ import static javax.lang.model.element.Modifier.PUBLIC;
 import static javax.lang.model.element.Modifier.STATIC;
 import static org.mapstruct.ap.internal.model.SupportingConstructorFragment.addAllFragmentsIn;
 import static org.mapstruct.ap.internal.model.SupportingField.addAllFieldsIn;
+import static org.mapstruct.ap.internal.model.source.InheritanceCandidate.removeShadowedRawPrototypes;
 import static org.mapstruct.ap.internal.util.Collections.first;
 import static org.mapstruct.ap.internal.util.Collections.join;
 
@@ -111,7 +113,7 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         additionalAnnotationsBuilder =
             new AdditionalAnnotationsBuilder( elementUtils, typeFactory, messager );
 
-        MapperOptions mapperOptions = MapperOptions.getInstanceOn( mapperTypeElement, context.getOptions() );
+        MapperOptions mapperOptions = context.getMapperOptions();
         List<MapperReference> mapperReferences = initReferencedMappers( mapperTypeElement, mapperOptions );
 
         MappingBuilderContext ctx = new MappingBuilderContext(
@@ -331,13 +333,16 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
 
     private List<MappingMethod> getMappingMethods(MapperOptions mapperAnnotation, List<SourceMethod> methods) {
         List<MappingMethod> mappingMethods = new ArrayList<>();
-
+        List<InheritanceCandidate> candidates = new ArrayList<>( methods.size() );
         for ( SourceMethod method : methods ) {
-            if ( !method.overridesMethod() ) {
-                continue;
+            if ( method.overridesMethod() ) {
+                candidates.add( InheritanceCandidate.forMethod( method ) );
             }
+        }
 
-            mergeInheritedOptions( method, mapperAnnotation, methods, new ArrayList<>(), null );
+        for ( InheritanceCandidate candidate : candidates ) {
+            SourceMethod method = candidate.getResolvedMethod();
+            mergeInheritedOptions( method, mapperAnnotation, candidates, new ArrayList<>(), null );
 
             MappingMethodOptions mappingOptions = method.getOptions();
 
@@ -483,8 +488,8 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
     }
 
     private void mergeInheritedOptions(SourceMethod method, MapperOptions mapperConfig,
-                                       List<SourceMethod> availableMethods, List<SourceMethod> initializingMethods,
-                                       AnnotationMirror annotationMirror) {
+                                       List<InheritanceCandidate> availableMethods,
+                                       List<SourceMethod> initializingMethods, AnnotationMirror annotationMirror) {
         if ( initializingMethods.contains( method ) ) {
             // cycle detected
 
@@ -500,17 +505,17 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         initializingMethods.add( method );
 
         MappingMethodOptions mappingOptions = method.getOptions();
-        List<SourceMethod> applicableReversePrototypeMethods = method.getApplicableReversePrototypeMethods();
+        List<InheritanceCandidate> applicableReversePrototypeMethods = method.getApplicableReversePrototypeMethods();
 
-        SourceMethod inverseTemplateMethod =
+        InheritanceCandidate inverseTemplateMethod =
             getInverseTemplateMethod( join( availableMethods, applicableReversePrototypeMethods ),
                 method,
                 initializingMethods,
                 mapperConfig );
 
-        List<SourceMethod> applicablePrototypeMethods = method.getApplicablePrototypeMethods();
+        List<InheritanceCandidate> applicablePrototypeMethods = method.getApplicablePrototypeMethods();
 
-        SourceMethod forwardTemplateMethod =
+        InheritanceCandidate forwardTemplateMethod =
             getForwardTemplateMethod(
                 join( availableMethods, applicablePrototypeMethods ),
                 method,
@@ -519,10 +524,10 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
 
         // apply defined (@InheritConfiguration, @InheritInverseConfiguration) mappings
         if ( forwardTemplateMethod != null ) {
-            mappingOptions.applyInheritedOptions( method, forwardTemplateMethod, false, annotationMirror );
+            applyInheritedOptions( method, forwardTemplateMethod, false, annotationMirror );
         }
         if ( inverseTemplateMethod != null ) {
-            mappingOptions.applyInheritedOptions( method, inverseTemplateMethod, true, annotationMirror );
+            applyInheritedOptions( method, inverseTemplateMethod, true, annotationMirror );
         }
 
         // apply auto inherited options
@@ -531,29 +536,31 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
 
             // but.. there should not be an @InheritedConfiguration
             if ( forwardTemplateMethod == null && inheritanceStrategy.isApplyForward() ) {
-                if ( applicablePrototypeMethods.size() == 1 ) {
-                    mappingOptions.applyInheritedOptions( method, first( applicablePrototypeMethods ), false,
-                        annotationMirror );
+                List<InheritanceCandidate> candidates =
+                    InheritanceCandidate.forAutoInheritance( method, applicablePrototypeMethods );
+                if ( candidates.size() == 1 ) {
+                    applyInheritedOptions( method, first( candidates ), false, annotationMirror );
                 }
-                else if ( applicablePrototypeMethods.size() > 1 ) {
+                else if ( candidates.size() > 1 ) {
                     messager.printMessage(
                         method.getExecutable(),
                         Message.INHERITCONFIGURATION_MULTIPLE_PROTOTYPE_METHODS_MATCH,
-                        Strings.join( applicablePrototypeMethods, ", " ) );
+                        Strings.join( candidates, ", " ) );
                 }
             }
 
             // or no @InheritInverseConfiguration
             if ( inverseTemplateMethod == null && inheritanceStrategy.isApplyReverse() ) {
-                if ( applicableReversePrototypeMethods.size() == 1 ) {
-                    mappingOptions.applyInheritedOptions( method, first( applicableReversePrototypeMethods ), true,
-                        annotationMirror );
+                List<InheritanceCandidate> candidates =
+                    InheritanceCandidate.forAutoInheritance( method, applicableReversePrototypeMethods );
+                if ( candidates.size() == 1 ) {
+                    applyInheritedOptions( method, first( candidates ), true, annotationMirror );
                 }
-                else if ( applicableReversePrototypeMethods.size() > 1 ) {
+                else if ( candidates.size() > 1 ) {
                     messager.printMessage(
                         method.getExecutable(),
                         Message.INHERITINVERSECONFIGURATION_MULTIPLE_PROTOTYPE_METHODS_MATCH,
-                        Strings.join( applicableReversePrototypeMethods, ", " ) );
+                        Strings.join( candidates, ", " ) );
                 }
             }
         }
@@ -564,6 +571,14 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         }
 
         mappingOptions.markAsFullyInitialized();
+    }
+
+    private void applyInheritedOptions(SourceMethod method, InheritanceCandidate candidate, boolean inverse,
+                                       AnnotationMirror annotationMirror) {
+        SourceMethod template = candidate.resolve( messager );
+        if ( template != null ) {
+            method.getOptions().applyInheritedOptions( method, template, inverse, annotationMirror );
+        }
     }
 
     private void reportErrorIfNoImplementationTypeIsRegisteredForInterfaceReturnType(Method method) {
@@ -579,31 +594,32 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
      * {@code @InheritInverseConfiguration} and exactly one such configuring method can unambiguously be selected (as
      * per the source/target type and optionally the name given via {@code @InheritInverseConfiguration}).
      */
-    private SourceMethod getInverseTemplateMethod(List<SourceMethod> rawMethods, SourceMethod method,
-                                                  List<SourceMethod> initializingMethods,
-                                                  MapperOptions mapperConfig) {
-        SourceMethod resultMethod = null;
+    private InheritanceCandidate getInverseTemplateMethod(List<InheritanceCandidate> rawMethods, SourceMethod method,
+                                                          List<SourceMethod> initializingMethods,
+                                                          MapperOptions mapperConfig) {
+        InheritanceCandidate result = null;
         InheritInverseConfigurationGem inverseConfiguration =
             InheritInverseConfigurationGem.instanceOn( method.getExecutable() );
 
         if ( inverseConfiguration != null ) {
 
             // method is configured as being inverse method, collect candidates
-            List<SourceMethod> candidates = new ArrayList<>();
-            for ( SourceMethod oneMethod : rawMethods ) {
-                if ( method.inverses( oneMethod ) ) {
-                    candidates.add( oneMethod );
+            List<InheritanceCandidate> candidates = new ArrayList<>();
+            for ( InheritanceCandidate candidate : rawMethods ) {
+                if ( method.inverses( candidate ) ) {
+                    candidates.add( candidate );
                 }
             }
 
+            removeShadowedRawPrototypes( method, candidates );
             String name = inverseConfiguration.name().get();
             if ( candidates.size() == 1 ) {
                 // no ambiguity: if no configuredBy is specified, or configuredBy specified and match
                 if ( name.isEmpty() ) {
-                    resultMethod = candidates.get( 0 );
+                    result = candidates.get( 0 );
                 }
                 else if ( candidates.get( 0 ).getName().equals( name ) ) {
-                    resultMethod = candidates.get( 0 );
+                    result = candidates.get( 0 );
                 }
                 else {
                     reportErrorWhenNonMatchingName( candidates.get( 0 ), method, inverseConfiguration );
@@ -612,18 +628,18 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
             else if ( candidates.size() > 1 ) {
                 // ambiguity: find a matching method that matches configuredBy
 
-                List<SourceMethod> nameFilteredcandidates = new ArrayList<>();
-                for ( SourceMethod candidate : candidates ) {
+                List<InheritanceCandidate> nameFilteredCandidates = new ArrayList<>();
+                for ( InheritanceCandidate candidate : candidates ) {
                     if ( candidate.getName().equals( name ) ) {
-                        nameFilteredcandidates.add( candidate );
+                        nameFilteredCandidates.add( candidate );
                     }
                 }
 
-                if ( nameFilteredcandidates.size() == 1 ) {
-                    resultMethod = nameFilteredcandidates.get( 0 );
+                if ( nameFilteredCandidates.size() == 1 ) {
+                    result = nameFilteredCandidates.get( 0 );
                 }
-                else if ( nameFilteredcandidates.size() > 1 ) {
-                    reportErrorWhenSeveralNamesMatch( nameFilteredcandidates, method, inverseConfiguration );
+                else if ( nameFilteredCandidates.size() > 1 ) {
+                    reportErrorWhenSeveralNamesMatch( nameFilteredCandidates, method, inverseConfiguration );
                 }
                 else {
                     reportErrorWhenAmbiguousReverseMapping( candidates, method, inverseConfiguration );
@@ -631,7 +647,7 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
             }
         }
 
-        return extractInitializedOptions( resultMethod, rawMethods, mapperConfig, initializingMethods,
+        return extractInitializedOptions( result, rawMethods, mapperConfig, initializingMethods,
             getAnnotationMirror( inverseConfiguration ) );
     }
 
@@ -639,21 +655,16 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         return inverseConfiguration == null ? null : inverseConfiguration.mirror();
     }
 
-    private SourceMethod extractInitializedOptions(SourceMethod resultMethod,
-                                                     List<SourceMethod> rawMethods,
-                                                     MapperOptions mapperConfig,
-                                                     List<SourceMethod> initializingMethods,
-                                                     AnnotationMirror annotationMirror) {
-        if ( resultMethod != null ) {
-            if ( !resultMethod.getOptions().isFullyInitialized() ) {
-                mergeInheritedOptions( resultMethod, mapperConfig, rawMethods, initializingMethods,
-                    annotationMirror );
-            }
-
-            return resultMethod;
+    private InheritanceCandidate extractInitializedOptions(InheritanceCandidate candidate,
+                                                           List<InheritanceCandidate> rawMethods,
+                                                           MapperOptions mapperConfig,
+                                                           List<SourceMethod> initializingMethods,
+                                                           AnnotationMirror annotationMirror) {
+        SourceMethod method = candidate == null ? null : candidate.resolve( messager );
+        if ( method != null && !method.getOptions().isFullyInitialized() ) {
+            mergeInheritedOptions( method, mapperConfig, rawMethods, initializingMethods, annotationMirror );
         }
-
-        return null;
+        return candidate;
     }
 
     /**
@@ -662,49 +673,50 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
      * source/target type and optionally the name given via {@code @InheritConfiguration}). The method cannot be marked
      * forward mapping itself (hence 'other'). And neither can it contain an {@code @InheritReverseConfiguration}
      */
-    private SourceMethod getForwardTemplateMethod(List<SourceMethod> rawMethods, SourceMethod method,
-                                                  List<SourceMethod> initializingMethods,
-                                                  MapperOptions mapperConfig) {
-        SourceMethod resultMethod = null;
+    private InheritanceCandidate getForwardTemplateMethod(List<InheritanceCandidate> rawMethods, SourceMethod method,
+                                                          List<SourceMethod> initializingMethods,
+                                                          MapperOptions mapperConfig) {
+        InheritanceCandidate result = null;
         InheritConfigurationGem inheritConfiguration =
             InheritConfigurationGem.instanceOn( method.getExecutable() );
 
         if ( inheritConfiguration != null ) {
 
-            List<SourceMethod> candidates = new ArrayList<>();
-            for ( SourceMethod oneMethod : rawMethods ) {
+            List<InheritanceCandidate> candidates = new ArrayList<>();
+            for ( InheritanceCandidate candidate : rawMethods ) {
                 // method must be similar but not equal
-                if ( method.canInheritFrom( oneMethod ) && !( oneMethod.equals( method ) ) ) {
-                    candidates.add( oneMethod );
+                if ( method.canInheritFrom( candidate ) && candidate.getResolvedMethod() != method ) {
+                    candidates.add( candidate );
                 }
             }
 
+            removeShadowedRawPrototypes( method, candidates );
             String name = inheritConfiguration.name().get();
             if ( candidates.size() == 1 ) {
                 // no ambiguity: if no configuredBy is specified, or configuredBy specified and match
-                SourceMethod sourceMethod = first( candidates );
+                InheritanceCandidate candidate = first( candidates );
                 if ( name.isEmpty() ) {
-                    resultMethod = sourceMethod;
+                    result = candidate;
                 }
-                else if ( sourceMethod.getName().equals( name ) ) {
-                    resultMethod = sourceMethod;
+                else if ( candidate.getName().equals( name ) ) {
+                    result = candidate;
                 }
                 else {
-                    reportErrorWhenNonMatchingName( sourceMethod, method, inheritConfiguration );
+                    reportErrorWhenNonMatchingName( candidate, method, inheritConfiguration );
                 }
             }
             else if ( candidates.size() > 1 ) {
                 // ambiguity: find a matching method that matches configuredBy
 
-                List<SourceMethod> nameFilteredCandidates = new ArrayList<>();
-                for ( SourceMethod candidate : candidates ) {
+                List<InheritanceCandidate> nameFilteredCandidates = new ArrayList<>();
+                for ( InheritanceCandidate candidate : candidates ) {
                     if ( candidate.getName().equals( name ) ) {
                         nameFilteredCandidates.add( candidate );
                     }
                 }
 
                 if ( nameFilteredCandidates.size() == 1 ) {
-                    resultMethod = first( nameFilteredCandidates );
+                    result = first( nameFilteredCandidates );
                 }
                 else if ( nameFilteredCandidates.size() > 1 ) {
                     reportErrorWhenSeveralNamesMatch( nameFilteredCandidates, method, inheritConfiguration );
@@ -715,7 +727,7 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
             }
         }
 
-        return extractInitializedOptions( resultMethod, rawMethods, mapperConfig, initializingMethods,
+        return extractInitializedOptions( result, rawMethods, mapperConfig, initializingMethods,
                                           getAnnotationMirror( inheritConfiguration ) );
     }
 
@@ -723,20 +735,17 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         return inheritConfiguration == null ? null : inheritConfiguration.mirror();
     }
 
-    private void reportErrorWhenAmbiguousReverseMapping(List<SourceMethod> candidates, SourceMethod method,
+    private void reportErrorWhenAmbiguousReverseMapping(List<InheritanceCandidate> candidates, SourceMethod method,
                                                         InheritInverseConfigurationGem inverseGem) {
 
-        List<String> candidateNames = new ArrayList<>();
-        for ( SourceMethod candidate : candidates ) {
-            candidateNames.add( candidate.getName() );
-        }
+        String candidateNames = Strings.join( candidates, "(), ", InheritanceCandidate::getName );
 
         String name = inverseGem.name().get();
         if ( name.isEmpty() ) {
             messager.printMessage( method.getExecutable(),
                 inverseGem.mirror(),
                 Message.INHERITINVERSECONFIGURATION_DUPLICATES,
-                Strings.join( candidateNames, "(), " )
+                candidateNames
 
             );
         }
@@ -744,14 +753,14 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
             messager.printMessage( method.getExecutable(),
                 inverseGem.mirror(),
                 Message.INHERITINVERSECONFIGURATION_INVALID_NAME,
-                Strings.join( candidateNames, "(), " ),
+                candidateNames,
                 name
 
             );
         }
     }
 
-    private void reportErrorWhenSeveralNamesMatch(List<SourceMethod> candidates, SourceMethod method,
+    private void reportErrorWhenSeveralNamesMatch(List<InheritanceCandidate> candidates, SourceMethod method,
           InheritInverseConfigurationGem inverseGem) {
 
         messager.printMessage( method.getExecutable(),
@@ -763,7 +772,7 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         );
     }
 
-    private void reportErrorWhenNonMatchingName(SourceMethod onlyCandidate, SourceMethod method,
+    private void reportErrorWhenNonMatchingName(InheritanceCandidate onlyCandidate, SourceMethod method,
                                             InheritInverseConfigurationGem inverseGem) {
 
         messager.printMessage( method.getExecutable(),
@@ -774,20 +783,17 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         );
     }
 
-    private void reportErrorWhenAmbiguousMapping(List<SourceMethod> candidates, SourceMethod method,
+    private void reportErrorWhenAmbiguousMapping(List<InheritanceCandidate> candidates, SourceMethod method,
                                                  InheritConfigurationGem gem) {
 
-        List<String> candidateNames = new ArrayList<>();
-        for ( SourceMethod candidate : candidates ) {
-            candidateNames.add( candidate.getName() );
-        }
+        String candidateNames = Strings.join( candidates, "(), ", InheritanceCandidate::getName );
 
         String name = gem.name().get();
         if ( name.isEmpty() ) {
             messager.printMessage( method.getExecutable(),
                 gem.mirror(),
                 Message.INHERITCONFIGURATION_DUPLICATES,
-                Strings.join( candidateNames, "(), " )
+                candidateNames
             );
         }
         else {
@@ -795,13 +801,13 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
                 method.getExecutable(),
                 gem.mirror(),
                 Message.INHERITCONFIGURATION_INVALIDNAME,
-                Strings.join( candidateNames, "(), " ),
+                candidateNames,
                 name
             );
         }
     }
 
-    private void reportErrorWhenSeveralNamesMatch(List<SourceMethod> candidates, SourceMethod method,
+    private void reportErrorWhenSeveralNamesMatch(List<InheritanceCandidate> candidates, SourceMethod method,
                                                   InheritConfigurationGem gem) {
 
         messager.printMessage(
@@ -813,7 +819,7 @@ public class MapperCreationProcessor implements ModelElementProcessor<List<Sourc
         );
     }
 
-    private void reportErrorWhenNonMatchingName(SourceMethod onlyCandidate, SourceMethod method,
+    private void reportErrorWhenNonMatchingName(InheritanceCandidate onlyCandidate, SourceMethod method,
                                                 InheritConfigurationGem gem) {
 
         messager.printMessage(
