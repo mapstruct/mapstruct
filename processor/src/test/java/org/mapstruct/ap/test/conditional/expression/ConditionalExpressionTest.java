@@ -111,6 +111,32 @@ public class ConditionalExpressionTest {
 
     }
 
+    @ProcessorTest
+    @WithClasses({
+        ConditionalExpressionUpdateMapper.class
+    })
+    @IssueKey("4184")
+    public void conditionalExpressionForNestedUpdateMapping() {
+        ConditionalExpressionUpdateMapper mapper = ConditionalExpressionUpdateMapper.INSTANCE;
+
+        ConditionalExpressionUpdateMapper.Source source = new ConditionalExpressionUpdateMapper.Source();
+        source.setPedestrian( true );
+        source.setPlate( "ABC-123" );
+
+        ConditionalExpressionUpdateMapper.Target target = new ConditionalExpressionUpdateMapper.Target();
+        ConditionalExpressionUpdateMapper.Vehicle existingVehicle = new ConditionalExpressionUpdateMapper.Vehicle();
+        existingVehicle.setPlate( "OLD-456" );
+        target.setVehicle( existingVehicle );
+
+        mapper.update( source, target );
+        assertThat( target.getVehicle() ).isNull();
+
+        source.setPedestrian( false );
+        mapper.update( source, target );
+        assertThat( target.getVehicle() ).isNotNull();
+        assertThat( target.getVehicle().getPlate() ).isEqualTo( "ABC-123" );
+    }
+
     @IssueKey("2794")
     @ProcessorTest
     @ExpectedCompilationOutcome(
