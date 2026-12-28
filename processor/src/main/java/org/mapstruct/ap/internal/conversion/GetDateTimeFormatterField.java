@@ -48,7 +48,7 @@ public class GetDateTimeFormatterField extends FinalField implements FieldRefere
 
         int hashCode = dateFormat.hashCode();
         sb.append( hashCode < 0 ? "0" : "1" );
-        sb.append( Math.abs( hashCode ) );
+        sb.append( Math.abs( (long) hashCode ) );
 
         return sb.toString();
     }
