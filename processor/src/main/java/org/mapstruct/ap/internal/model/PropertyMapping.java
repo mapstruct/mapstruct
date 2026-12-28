@@ -57,10 +57,12 @@ import org.mapstruct.ap.internal.util.NativeTypes;
 import org.mapstruct.ap.internal.util.Strings;
 import org.mapstruct.ap.internal.util.accessor.Accessor;
 import org.mapstruct.ap.internal.util.accessor.AccessorType;
+import org.mapstruct.ap.internal.util.accessor.MapEntryWriteAccessor;
 import org.mapstruct.ap.internal.util.accessor.Nullability;
 import org.mapstruct.ap.internal.util.accessor.ReadAccessor;
 
 import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
+import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.CLEAR;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_NULL;
@@ -82,6 +84,7 @@ public class PropertyMapping extends ModelElement {
     private final String sourcePropertyName;
     private final String sourceBeanName;
     private final String targetWriteAccessorName;
+    private final String targetMapKey;
     private final ReadAccessor targetReadAccessorProvider;
     private final Type targetType;
     private final Assignment assignment;
@@ -230,7 +233,8 @@ public class PropertyMapping extends ModelElement {
         public PropertyMappingBuilder options(DelegatingOptions options) {
             this.mappingControl = options.getMappingControl( ctx.getElementUtils() );
             this.nvcs = options.getNullValueCheckStrategy();
-            if ( method.isUpdateMethod() ) {
+            // A new map does not have the keys yet, so for a null value it matters whether the key is added.
+            if ( method.isUpdateMethod() || targetWriteAccessor instanceof MapEntryWriteAccessor ) {
                 this.nvpms = options.getNullValuePropertyMappingStrategy();
             }
             return this;
@@ -328,7 +332,7 @@ public class PropertyMapping extends ModelElement {
                 sourcePropertyName,
                 targetPropertyName,
                 sourceReference.getParameter().getOriginalName(),
-                targetWriteAccessor.getSimpleName(),
+                targetWriteAccessor,
                 targetReadAccessor,
                 targetType,
                 assignment,
@@ -758,17 +762,20 @@ public class PropertyMapping extends ModelElement {
 
         private Assignment assignToCollection(Type targetType, AccessorType targetAccessorType,
                                             Assignment rhs) {
+            // The existing value of a map entry can be an immutable collection
+            boolean replacesMapEntry =
+                targetWriteAccessor instanceof MapEntryWriteAccessor && !rhs.isCallingUpdateMethod();
             return new CollectionAssignmentBuilder()
                 .mappingBuilderContext( ctx )
                 .method( method )
-                .targetReadAccessor( targetReadAccessor )
+                .targetReadAccessor( replacesMapEntry ? null : targetReadAccessor )
                 .targetType( targetType )
                 .targetPropertyName( targetPropertyName )
                 .targetAccessorType( targetAccessorType )
                 .rightHandSide( rightHandSide )
                 .assignment( rhs )
                 .nullValueCheckStrategy( hasDefaultValueOrDefaultExpression() ? ALWAYS : nvcs )
-                .nullValuePropertyMappingStrategy( nvpms )
+                .nullValuePropertyMappingStrategy( replacesMapEntry && nvpms == CLEAR ? SET_TO_DEFAULT : nvpms )
                 .mustCastForNull( hasTwoOrMoreSettersWithName() )
                 .build();
         }
@@ -1265,7 +1272,7 @@ public class PropertyMapping extends ModelElement {
 
             return new PropertyMapping(
                 targetPropertyName,
-                targetWriteAccessor.getSimpleName(),
+                targetWriteAccessor,
                 targetReadAccessor,
                 targetType,
                 assignment,
@@ -1335,7 +1342,7 @@ public class PropertyMapping extends ModelElement {
 
             return new PropertyMapping(
                 targetPropertyName,
-                targetWriteAccessor.getSimpleName(),
+                targetWriteAccessor,
                 targetReadAccessor,
                 targetType,
                 assignment,
@@ -1348,24 +1355,27 @@ public class PropertyMapping extends ModelElement {
     }
 
     // Constructor for creating mappings of constant expressions.
-    private PropertyMapping(String name, String targetWriteAccessorName,
+    private PropertyMapping(String name, Accessor targetWriteAccessor,
         ReadAccessor targetReadAccessorProvider,
         Type targetType, Assignment propertyAssignment,
         Set<String> dependsOn, Assignment defaultValueAssignment, boolean constructorMapping) {
-        this( name, null, null, targetWriteAccessorName, targetReadAccessorProvider,
+        this( name, null, null, targetWriteAccessor, targetReadAccessorProvider,
             targetType, propertyAssignment, dependsOn, defaultValueAssignment,
             constructorMapping
         );
     }
 
     private PropertyMapping(String sourcePropertyName, String name, String sourceBeanName,
-                            String targetWriteAccessorName, ReadAccessor targetReadAccessorProvider, Type targetType,
+                            Accessor targetWriteAccessor, ReadAccessor targetReadAccessorProvider, Type targetType,
                             Assignment assignment,
                             Set<String> dependsOn, Assignment defaultValueAssignment, boolean constructorMapping) {
         this.sourcePropertyName = sourcePropertyName;
         this.name = name;
         this.sourceBeanName = sourceBeanName;
-        this.targetWriteAccessorName = targetWriteAccessorName;
+        this.targetWriteAccessorName = targetWriteAccessor.getSimpleName();
+        this.targetMapKey = targetWriteAccessor instanceof MapEntryWriteAccessor ?
+            ( (MapEntryWriteAccessor) targetWriteAccessor ).getKey() :
+            null;
         this.targetReadAccessorProvider = targetReadAccessorProvider;
         this.targetType = targetType;
 
@@ -1392,6 +1402,10 @@ public class PropertyMapping extends ModelElement {
 
     public String getTargetWriteAccessorName() {
         return targetWriteAccessorName;
+    }
+
+    public String getTargetMapKey() {
+        return targetMapKey;
     }
 
     public String getTargetReadAccessorName() {

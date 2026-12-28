@@ -300,7 +300,7 @@ public class MappingBuilderContext {
      *
      * @return {@code true} if the type is not excluded from the {@link MappingExclusionProvider}
      */
-    private boolean canGenerateAutoSubMappingFor(Type type) {
+    boolean canGenerateAutoSubMappingFor(Type type) {
         if ( "java.util.Optional".equals( type.getFullyQualifiedName() ) ) {
             return !SUB_MAPPING_EXCLUSION_PROVIDER.isExcluded( type.getOptionalBaseType().getTypeElement() );
         }

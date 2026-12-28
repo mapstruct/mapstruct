@@ -189,7 +189,7 @@ public class TargetReference {
                     targetNameTrimmed
                 );
             }
-            String[] segments = targetNameTrimmed.split( "\\." );
+            String[] segments = Strings.splitPropertyNames( targetNameTrimmed );
             Parameter parameter = method.getMappingTargetParameter();
 
             // there can be 4 situations

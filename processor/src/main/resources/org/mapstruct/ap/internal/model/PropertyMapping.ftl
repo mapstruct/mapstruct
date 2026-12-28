@@ -11,6 +11,7 @@
                existingInstanceMapping=ext.existingInstanceMapping
                targetReadAccessorName=targetReadAccessorName
                targetWriteAccessorName=targetWriteAccessorName
+               targetMapKey=targetMapKey
                sourcePropertyName=sourcePropertyName
                targetPropertyName=name
                targetType=targetType

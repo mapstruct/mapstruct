@@ -64,6 +64,7 @@ import org.mapstruct.ap.internal.util.TypeUtils;
 import org.mapstruct.ap.internal.util.accessor.Accessor;
 import org.mapstruct.ap.internal.util.accessor.AccessorType;
 import org.mapstruct.ap.internal.util.accessor.ElementAccessor;
+import org.mapstruct.ap.internal.util.accessor.MapEntryWriteAccessor;
 import org.mapstruct.ap.internal.util.accessor.MapValueAccessor;
 import org.mapstruct.ap.internal.util.accessor.NullabilityResolver;
 import org.mapstruct.ap.internal.util.accessor.PresenceCheckAccessor;
@@ -387,7 +388,7 @@ public class Type extends ModelElement implements Comparable<Type> {
         return isMapType;
     }
 
-    private boolean hasStringMapSignature() {
+    public boolean hasStringMapSignature() {
         if ( isMapType() ) {
             List<Type> typeParameters = getTypeParameters();
             if ( typeParameters.size() == 2 && typeParameters.get( 0 ).isString() ) {
@@ -844,6 +845,16 @@ public class Type extends ModelElement implements Comparable<Type> {
         Map<String, ReadAccessor> readAccessors = getPropertyReadAccessors();
 
         return readAccessors.get( propertyName );
+    }
+
+    public Accessor getMapEntryWriteAccessor(String key) {
+        ExecutableElement putMethod = getAllMethods()
+            .stream()
+            .filter( m -> m.getSimpleName().contentEquals( "put" ) )
+            .filter( m -> m.getParameters().size() == 2 )
+            .findAny()
+            .orElse( null );
+        return new MapEntryWriteAccessor( putMethod, typeParameters.get( 1 ).getTypeMirror(), key );
     }
 
     public PresenceCheckAccessor getPresenceChecker(String propertyName) {

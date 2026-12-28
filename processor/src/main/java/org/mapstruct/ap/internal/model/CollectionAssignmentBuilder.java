@@ -190,7 +190,8 @@ public class CollectionAssignmentBuilder {
                     targetAccessorType.isFieldAssignment()
                 );
             }
-            else if ( method.isUpdateMethod() && strategy == IGNORE ) {
+            else if ( strategy == IGNORE
+                && ( method.isUpdateMethod() || canBeMappedOrDirectlyAssigned( result ) ) ) {
 
                 result = new SetterWrapperForCollectionsAndMapsWithNullCheck(
                     result,

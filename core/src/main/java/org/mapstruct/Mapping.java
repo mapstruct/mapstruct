@@ -150,6 +150,9 @@ public @interface Mapping {
      * <p>
      * If used to map an enum constant, the name of the constant member is to be given. In this case, several values
      * from the source enum may be mapped to the same value of the target enum.
+     * <p>
+     * When mapping a bean to a {@link java.util.Map}, this is the key of the entry. A dot that is part of a key has to
+     * be escaped with a backslash, e.g. {@code "address\\.city"} for the key "address.city".
      *
      * @return The target name of the configured property or enum constant
      */
