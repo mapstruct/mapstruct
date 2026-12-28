@@ -1231,6 +1231,9 @@ public class PropertyMapping extends ModelElement {
                         assignment = new SetterWrapper( assignment, method.getThrownTypes(), isFieldAssignment() );
                     }
                 }
+                else if ( targetWriteAccessor.getAccessorType() == AccessorType.ADDER ) {
+                    assignment = new SetterWrapper( assignment, method.getThrownTypes(), isFieldAssignment() );
+                }
                 else {
 
                     // target accessor is getter, so getter map/ collection handling
@@ -1323,6 +1326,23 @@ public class PropertyMapping extends ModelElement {
                             targetWriteAccessor.getAccessorType().isFieldAssignment() ) {
                 // setter, so wrap in setter
                 assignment = new SetterWrapper( assignment, method.getThrownTypes(), isFieldAssignment() );
+            }
+            else if ( targetWriteAccessor.getAccessorType() == AccessorType.ADDER ) {
+                Type iterableType = ctx.getTypeFactory().getType(
+                    ctx.getTypeUtils().getDeclaredType(
+                        ctx.getElementUtils().getTypeElement( Iterable.class.getCanonicalName() ),
+                        targetType.getTypeMirror()
+                    )
+                );
+                Assignment iterableRhs = new SourceRHS( javaExpression, iterableType, existingVariableNames, "",
+                    Nullability.hardcodedNullability( Nullability.NullabilityState.NON_NULL ) );
+                assignment = new AdderWrapper(
+                    iterableRhs,
+                    method.getThrownTypes(),
+                    isFieldAssignment(),
+                    targetPropertyName,
+                    targetWriteAccessor.getNullability().isNullable()
+                );
             }
             else {
                 // target accessor is getter, so wrap the setter in getter map/ collection handling
