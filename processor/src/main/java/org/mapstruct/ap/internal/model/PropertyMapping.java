@@ -482,7 +482,7 @@ public class PropertyMapping extends ModelElement {
                     }
 
                 }
-                boolean includeSourceNullCheck = !rhs.isSourceReferenceParameter();
+                boolean includeSourceNullCheck = !rhs.isSourceReferenceParameter() || rhs.getSourcePresenceCheckerReference() != null;
                 if ( includeSourceNullCheck ) {
                     // JSpecify: source @NonNull means no null check needed
                     if ( !rhs.needsParameterNullCheck() && isSourceJSpecifyNonNull() ) {
