@@ -36,6 +36,7 @@
         <additionalExclude13>x</additionalExclude13>
         <additionalExclude14>x</additionalExclude14>
         <additionalExclude15>x</additionalExclude15>
+        <additionalExclude16>x</additionalExclude16>
     </properties>
 
     <build>
@@ -68,6 +69,7 @@
                         <exclude>${additionalExclude13}</exclude>
                         <exclude>${additionalExclude14}</exclude>
                         <exclude>${additionalExclude15}</exclude>
+                        <exclude>${additionalExclude16}</exclude>
                     </excludes>
                 </configuration>
             </plugin>

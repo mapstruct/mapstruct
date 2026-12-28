@@ -56,6 +56,8 @@ public final class FullFeatureCompilationExclusionCliEnhancer implements Process
                 // Here Java 8 does not see the nested class annotation
                 // https://github.com/jspecify/jspecify/wiki/version-compatibility#issues-with-javac-before-version-22
                 additionalExcludes.add( "org/mapstruct/ap/test/bugs/_4086/*" );
+                // Records
+                additionalExcludes.add( "org/mapstruct/ap/test/bugs/_4225/*.java" );
                 break;
             case JAVA_11:
                 additionalExcludes.add( "org/mapstruct/ap/test/**/spring/**/*.java" );

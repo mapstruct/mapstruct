@@ -535,7 +535,9 @@ public class PropertyMapping extends ModelElement {
                         if ( rhs instanceof MethodReference ) {
                             Type type = ((MethodReference) rhs).getReturnType();
                             if ( !type.isTypeVar() ) {
-                                returnType = type;
+                                // We take the targetType (and its type parameters) if possible.
+                                // This fixes #4225
+                                returnType = type.asRawType().equals( targetType.asRawType() ) ? targetType : type;
                             }
                             else {
                                 returnType = getVariableType( targetType );
