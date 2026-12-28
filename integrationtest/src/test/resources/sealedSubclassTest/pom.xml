@@ -34,7 +34,6 @@
                             <compilerArgument
                                     combine.self="override"></compilerArgument>
                             <compilerId>\${compiler-id}</compilerId>
-                            <compilerArgs>--enable-preview</compilerArgs>
                         </configuration>
                     </plugin>
                 </plugins>

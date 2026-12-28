@@ -202,13 +202,29 @@ public class MavenIntegrationTest {
     void targetTypeGenerationTest() {
     }
 
-    @ProcessorTest(baseDir = "moduleInfoTest")
+    /**
+     * ECLIPSE_JDT is not working with modules: tycho-compiler-jdt does not pass the
+     * module path to ECJ, so module-info.java cannot be compiled. Use the javac
+     * processor types.
+     */
+    @ProcessorTest(baseDir = "moduleInfoTest", processorTypes = {
+        ProcessorTest.ProcessorType.JAVAC,
+        ProcessorTest.ProcessorType.JAVAC_WITH_PATHS
+    })
     @EnabledForJreRange(min = JRE.JAVA_11)
     void moduleInfoTest() {
 
     }
 
-    @ProcessorTest(baseDir = "moduleNullMarkedTest")
+    /**
+     * ECLIPSE_JDT is not working with modules: tycho-compiler-jdt does not pass the
+     * module path to ECJ, and ECJ cannot resolve the jspecify module from its
+     * multi-release jar. Use the javac processor types.
+     */
+    @ProcessorTest(baseDir = "moduleNullMarkedTest", processorTypes = {
+        ProcessorTest.ProcessorType.JAVAC,
+        ProcessorTest.ProcessorType.JAVAC_WITH_PATHS
+    })
     @EnabledForJreRange(min = JRE.JAVA_11)
     void moduleNullMarkedTest() {
 
