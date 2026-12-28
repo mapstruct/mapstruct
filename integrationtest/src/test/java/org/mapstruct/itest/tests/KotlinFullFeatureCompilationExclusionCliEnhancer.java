@@ -29,10 +29,6 @@ public final class KotlinFullFeatureCompilationExclusionCliEnhancer implements P
                 addJdkExclude( additionalExcludes, "jdk17" );
                 addJdkExclude( additionalExcludes, "jdk21" );
                 break;
-            case JAVA_11:
-                addJdkExclude( additionalExcludes, "jdk17" );
-                addJdkExclude( additionalExcludes, "jdk21" );
-                break;
             case JAVA_17:
                 addJdkExclude( additionalExcludes, "jdk21" );
                 break;

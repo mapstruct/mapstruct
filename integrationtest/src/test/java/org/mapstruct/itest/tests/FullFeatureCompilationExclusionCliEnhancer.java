@@ -57,12 +57,6 @@ public final class FullFeatureCompilationExclusionCliEnhancer implements Process
                 // https://github.com/jspecify/jspecify/wiki/version-compatibility#issues-with-javac-before-version-22
                 additionalExcludes.add( "org/mapstruct/ap/test/bugs/_4086/*" );
                 break;
-            case JAVA_11:
-                additionalExcludes.add( "org/mapstruct/ap/test/**/spring/**/*.java" );
-                additionalExcludes.add( "org/mapstruct/ap/test/**/jdk17/*.java" );
-                additionalExcludes.add( "org/mapstruct/ap/test/**/jdk17/**/*.java" );
-                additionalExcludes.add( "org/mapstruct/ap/test/**/jdk21/*.java" );
-                break;
             case JAVA_17:
                 additionalExcludes.add( "org/mapstruct/ap/test/**/jdk21/*.java" );
                 break;
