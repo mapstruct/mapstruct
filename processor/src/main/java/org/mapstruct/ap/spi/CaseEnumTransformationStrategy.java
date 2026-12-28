@@ -44,12 +44,15 @@ public class CaseEnumTransformationStrategy implements EnumTransformationStrateg
     }
 
     private static String capitalize(String value) {
-        return Arrays.stream( value.split( "_" ) )
+        return Arrays.stream( value.split( "_", -1 ) )
             .map( CaseEnumTransformationStrategy::upperCaseFirst )
             .collect( Collectors.joining( "_" ) );
     }
 
     private static String upperCaseFirst(String value) {
+        if ( value.isEmpty() ) {
+            return value;
+        }
         char[] array = value.toCharArray();
         array[0] = Character.toUpperCase( array[0] );
         for ( int i = 1; i < array.length; i++ ) {
