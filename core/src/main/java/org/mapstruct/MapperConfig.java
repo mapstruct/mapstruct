@@ -16,6 +16,7 @@ import org.mapstruct.factory.Mappers;
 
 import static org.mapstruct.ClassAccessibility.DEFAULT;
 import static org.mapstruct.NullValueCheckStrategy.ON_IMPLICIT_CONVERSION;
+import static org.mapstruct.StringToEnumMappingStrategy.ALLOW_MAPPING;
 import static org.mapstruct.SubclassExhaustiveStrategy.COMPILE_ERROR;
 
 /**
@@ -249,6 +250,17 @@ public @interface MapperConfig {
      * @since 1.5
      */
     SubclassExhaustiveStrategy subclassExhaustiveStrategy() default COMPILE_ERROR;
+
+    /**
+     * Determines how automatic {@link String} to {@link Enum} conversions are handled.
+     *
+     * Can be overridden by the one on {@link Mapper}.
+     *
+     * @return strategy for automatic {@link String} to {@link Enum} conversions
+     *
+     * @since 1.7
+     */
+    StringToEnumMappingStrategy stringToEnumMappingStrategy() default ALLOW_MAPPING;
 
     /**
      * Specifies the exception type to be thrown when a missing subclass implementation is detected

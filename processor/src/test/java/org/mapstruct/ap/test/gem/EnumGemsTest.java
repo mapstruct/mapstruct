@@ -18,6 +18,7 @@ import org.mapstruct.MappingInheritanceStrategy;
 import org.mapstruct.NullValueCheckStrategy;
 import org.mapstruct.NullValueMappingStrategy;
 import org.mapstruct.ReportingPolicy;
+import org.mapstruct.StringToEnumMappingStrategy;
 import org.mapstruct.ap.internal.gem.ClassAccessibilityGem;
 import org.mapstruct.ap.internal.gem.CollectionMappingStrategyGem;
 import org.mapstruct.ap.internal.gem.ConditionStrategyGem;
@@ -26,6 +27,7 @@ import org.mapstruct.ap.internal.gem.MappingInheritanceStrategyGem;
 import org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem;
 import org.mapstruct.ap.internal.gem.NullValueMappingStrategyGem;
 import org.mapstruct.ap.internal.gem.ReportingPolicyGem;
+import org.mapstruct.ap.internal.gem.StringToEnumMappingStrategyGem;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -81,6 +83,12 @@ public class EnumGemsTest {
     public void classAccesibilityGemIsCorrect() {
         assertThat( namesOf( ClassAccessibility.values() ) ).isEqualTo(
             namesOf( ClassAccessibilityGem.values() ) );
+    }
+
+    @Test
+    public void stringToEnumMappingStrategyGemIsCorrect() {
+        assertThat( namesOf( StringToEnumMappingStrategy.values() ) ).isEqualTo(
+            namesOf( StringToEnumMappingStrategyGem.values() ) );
     }
 
     private static List<String> namesOf(Enum<?>[] values) {

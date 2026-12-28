@@ -26,6 +26,7 @@ public enum MappingOption {
     NULL_VALUE_MAP_MAPPING_STRATEGY("mapstruct.nullValueMapMappingStrategy"),
     DISABLE_LIFECYCLE_OVERLOAD_DEDUPLICATE_SELECTOR("mapstruct.disableLifecycleOverloadDeduplicateSelector"),
     DISABLE_JSPECIFY("mapstruct.disableJSpecify"),
+    STRING_TO_ENUM_MAPPING_STRATEGY("mapstruct.stringToEnumMappingStrategy"),
     ;
     // CHECKSTYLE:ON
 
