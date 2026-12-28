@@ -10,7 +10,6 @@ import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
 import org.mapstruct.ap.testutil.WithKotlin;
 import org.mapstruct.ap.testutil.WithKotlinSources;
-import org.mapstruct.ap.testutil.runner.Compiler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -24,7 +23,7 @@ class KotlinDataJdk17Test {
     @WithClasses(RecordPropertyMapper.class)
     class Record {
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         @WithKotlin
         void withKotlin() {
             RecordPropertyMapper.Source source = new RecordPropertyMapper.Source();
@@ -42,7 +41,7 @@ class KotlinDataJdk17Test {
             assertThat( source.getLastName() ).isEqualTo( "Doe" );
         }
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void withoutKotlin() {
             RecordPropertyMapper.Source source = new RecordPropertyMapper.Source();
             source.setFirstName( "John" );

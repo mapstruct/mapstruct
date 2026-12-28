@@ -46,9 +46,11 @@ public @interface ProcessorTest {
         JAVAC( "javac" ),
         JAVAC_WITH_PATHS( "javac", JRE.OTHER, "generate-via-compiler-plugin-with-annotation-processor-paths" ),
 
-        ECLIPSE_JDT( "jdt", JRE.JAVA_8 );
+        // tycho-compiler-jdt 4.x contains Java 17 bytecode, so this variant cannot run on Java 8
+        ECLIPSE_JDT( "jdt", JRE.JAVA_23, null, JRE.JAVA_17 );
 
         private final String compilerId;
+        private final JRE min;
         private final JRE max;
         private final String profile;
 
@@ -61,13 +63,22 @@ public @interface ProcessorTest {
         }
 
         ProcessorType(String compilerId, JRE max, String profile) {
+            this( compilerId, max, profile, JRE.JAVA_8 );
+        }
+
+        ProcessorType(String compilerId, JRE max, String profile, JRE min) {
             this.compilerId = compilerId;
+            this.min = min;
             this.max = max;
             this.profile = profile;
         }
 
         public String getCompilerId() {
             return compilerId;
+        }
+
+        public JRE minJre() {
+            return min;
         }
 
         public JRE maxJre() {
