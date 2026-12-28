@@ -11,7 +11,6 @@ import org.mapstruct.ap.test.generics.typebounds.jdk17.WildcardRecordExtendsMapp
 import org.mapstruct.ap.testutil.IssueKey;
 import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
-import org.mapstruct.ap.testutil.runner.Compiler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,14 +18,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 @WithClasses(WildcardRecordExtendsMapper.class)
 class WildcardRecordTypeBoundsTest {
 
-    @ProcessorTest(Compiler.JDK)
+    @ProcessorTest
     void mapsRecordComponentWithWildcard() {
         SourceRecord<BoundImpl> source = new SourceRecord<>( new BoundImpl( "Test contents" ) );
 
         assertThat( WildcardRecordExtendsMapper.INSTANCE.map( source ).data() ).isEqualTo( "Test contents" );
     }
 
-    @ProcessorTest(Compiler.JDK)
+    @ProcessorTest
     void mapsNestedRecordComponentWithWildcard() {
         SourceRecordContainer source =
             new SourceRecordContainer( new SourceRecord<>( new BoundImpl( "Test contents" ) ) );

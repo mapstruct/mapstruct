@@ -42,15 +42,12 @@ public class GeneratedSource implements BeforeTestExecutionCallback, AfterTestEx
      */
     private ThreadLocal<String> sourceOutputDir = new ThreadLocal<>();
 
-    private Compiler compiler;
-
     private List<FixtureComparison> fixturesFor = new ArrayList<>();
 
     @Override
     public void beforeTestExecution(ExtensionContext context) throws Exception {
         CompilationRequest compilationRequest = context.getStore( NAMESPACE )
             .get( context.getUniqueId() + "-compilationRequest", CompilationRequest.class );
-        this.compiler = compilationRequest.getCompiler();
         setSourceOutputDir( context.getStore( NAMESPACE )
             .get( compilationRequest, CompilationCache.class )
             .getLastSourceOutputDir() );
@@ -158,7 +155,7 @@ public class GeneratedSource implements BeforeTestExecutionCallback, AfterTestEx
     }
 
     private File getExpectedResource(String fixtureName) {
-        for ( int version = Runtime.version().feature(); version >= 11 && compiler != Compiler.ECLIPSE; version-- ) {
+        for ( int version = Runtime.version().feature(); version >= 11; version-- ) {
             File fixtureFile = new File( FIXTURES_DIR + version + File.separator + fixtureName );
             if ( fixtureFile.exists() ) {
                 return fixtureFile;

@@ -10,7 +10,6 @@ import java.util.Arrays;
 import org.junit.jupiter.api.Nested;
 import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
-import org.mapstruct.ap.testutil.runner.Compiler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,7 +22,7 @@ class RecordsTest {
     @WithClasses(SimpleRecordMapper.class)
     class Simple {
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldMapRecord() {
             SimpleRecordMapper.CustomerEntity customer = SimpleRecordMapper.INSTANCE
                 .fromRecord( new SimpleRecordMapper.CustomerDto(
@@ -36,7 +35,7 @@ class RecordsTest {
             assertThat( customer.getMail() ).isEqualTo( "kermit@test.com" );
         }
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldMapIntoRecord() {
             SimpleRecordMapper.CustomerEntity entity = new SimpleRecordMapper.CustomerEntity();
             entity.setName( "Kermit" );
@@ -49,7 +48,7 @@ class RecordsTest {
             assertThat( customer.email() ).isEqualTo( "kermit@test.com" );
         }
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldMapIntoGenericRecord() {
             SimpleRecordMapper.CustomerEntity entity = new SimpleRecordMapper.CustomerEntity();
             entity.setName( "Kermit" );
@@ -66,7 +65,7 @@ class RecordsTest {
     @WithClasses(RecordWithListMapper.class)
     class List {
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldMapIntoRecordWithList() {
             RecordWithListMapper.Car car = new RecordWithListMapper.Car();
             car.setWheelPositions( Arrays.asList( new RecordWithListMapper.WheelPosition( "left" ) ) );
@@ -84,7 +83,7 @@ class RecordsTest {
     @WithClasses(BooleanComponentMapper.class)
     class Boolean {
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldMapRecord() {
             BooleanComponentMapper.MemberEntity member = BooleanComponentMapper.INSTANCE
                 .fromRecord( new BooleanComponentMapper.MemberDto(
@@ -97,7 +96,7 @@ class RecordsTest {
             assertThat( member.getPremium() ).isFalse();
         }
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldMapIntoRecord() {
             BooleanComponentMapper.MemberEntity entity = new BooleanComponentMapper.MemberEntity();
             entity.setIsActive( false );
@@ -116,7 +115,7 @@ class RecordsTest {
     @WithClasses(DefaultConstructorMapper.class)
     class DefaultConstructor {
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldUseDefaultConstructor() {
             DefaultConstructorMapper.Task entity = new DefaultConstructorMapper.Task( "some-id", 1000L );
 
@@ -133,7 +132,7 @@ class RecordsTest {
     @WithClasses(NestedRecordMapper.class)
     class NestedRecord {
 
-        @ProcessorTest(Compiler.JDK)
+        @ProcessorTest
         void shouldMapRecord() {
             NestedRecordMapper.CareProvider source = new NestedRecordMapper.CareProvider(
                 "kermit",

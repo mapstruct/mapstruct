@@ -10,7 +10,6 @@ import org.mapstruct.ap.testutil.IssueKey;
 import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
 import org.mapstruct.ap.testutil.WithJSpecify;
-import org.mapstruct.ap.testutil.runner.Compiler;
 import org.mapstruct.ap.testutil.runner.GeneratedSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,7 +24,7 @@ class Issue4088Test {
         Issue4088Mapper.class
     );
 
-    @ProcessorTest(Compiler.JDK)
+    @ProcessorTest
     void shouldUpdateFromNestedRecordSource() {
         Issue4088Mapper.Target target = new Issue4088Mapper.Target();
 

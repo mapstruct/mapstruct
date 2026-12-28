@@ -7,7 +7,6 @@ package org.mapstruct.ap.test.subclassmapping.jdk17.sealed;
 
 import org.mapstruct.ap.testutil.ProcessorTest;
 import org.mapstruct.ap.testutil.WithClasses;
-import org.mapstruct.ap.testutil.runner.Compiler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 public class SealedSubclassTest {
 
-    @ProcessorTest(Compiler.JDK)
+    @ProcessorTest
     public void mappingIsDoneUsingSubclassMapping() {
         VehicleCollection vehicles = new VehicleCollection();
         vehicles.getVehicles().add( new Vehicle.Car() );
@@ -43,7 +42,7 @@ public class SealedSubclassTest {
             );
     }
 
-    @ProcessorTest(Compiler.JDK)
+    @ProcessorTest
     public void inverseMappingIsDoneUsingSubclassMapping() {
         VehicleCollectionDto vehicles = new VehicleCollectionDto();
         vehicles.getVehicles().add( new VehicleDto.CarDto() );
@@ -64,7 +63,7 @@ public class SealedSubclassTest {
             );
     }
 
-    @ProcessorTest(Compiler.JDK)
+    @ProcessorTest
     public void subclassMappingInheritsInverseMapping() {
         VehicleCollectionDto vehiclesDto = new VehicleCollectionDto();
         VehicleDto.CarDto carDto = new VehicleDto.CarDto();

@@ -133,6 +133,11 @@ class EclipseCompilingExtension extends CompilingExtension {
         // processor warnings with `-nowarn`, so the one-liner used to be sufficient.
         private static final Map<String, String> ECLIPSE_SUPPRESS_ALL_WARNINGS = buildEclipseSuppressAllWarnings();
 
+        // The highest Java source level the Eclipse compiler understands. ECJ 3.41.0
+        // (tycho 4.0.13) supports source levels up to Java 23; requesting a higher one
+        // makes ECJ reject the compilation. Keep this in sync with the tycho version.
+        private static final int MAX_ECJ_SOURCE_MAJOR = 23;
+
         @Override
         public CompilationOutcomeDescriptor compileInOtherClassloader(CompilationRequest compilationRequest,
                                                                       List<String> testCompilationClasspath,
@@ -197,7 +202,12 @@ class EclipseCompilingExtension extends CompilingExtension {
             if ( latest == SourceVersion.RELEASE_8 ) {
                 return "1.8";
             }
-            return "11";
+            // Compile at the release of the JDK the tests run on, so that language features
+            // like records and sealed classes are accepted by the Eclipse compiler just like
+            // by javac. The Eclipse compiler (tycho 4.0.13) understands source levels up to
+            // Java 23, so never request a higher level than that.
+            int latestMajor = Runtime.version().feature();
+            return String.valueOf( Math.min( latestMajor, MAX_ECJ_SOURCE_MAJOR ) );
         }
 
         private static Map<String, String> buildEclipseSuppressAllWarnings() {
