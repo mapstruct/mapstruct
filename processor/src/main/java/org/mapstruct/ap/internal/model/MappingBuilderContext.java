@@ -8,6 +8,7 @@ package org.mapstruct.ap.internal.model;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -121,6 +122,7 @@ public class MappingBuilderContext {
     private final List<SourceMethod> sourceModel;
     private final List<MapperReference> mapperReferences;
     private final MappingResolver mappingResolver;
+    private final Set<SupportingConstructorFragment> constructorFragments = new LinkedHashSet<>();
     private final List<MappingMethod> mappingsToGenerate = new ArrayList<>();
     private final Map<ForgedMethod, ForgedMethod> forgedMethodsUnderCreation =
         new HashMap<>();
@@ -278,6 +280,10 @@ public class MappingBuilderContext {
 
     public Set<SupportingMappingMethod> getUsedSupportedMappings() {
         return mappingResolver.getUsedSupportedMappings();
+    }
+
+    public Set<SupportingConstructorFragment> getConstructorFragments() {
+        return constructorFragments;
     }
 
     public Set<Field> getUsedSupportedFields() {

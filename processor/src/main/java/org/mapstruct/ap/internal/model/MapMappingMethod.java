@@ -37,6 +37,7 @@ import static org.mapstruct.ap.internal.util.Collections.first;
 public class MapMappingMethod extends NormalTypeMappingMethod {
 
     private final Assignment keyAssignment;
+    private final MapKeyMappingField keyMappings;
     private final Assignment valueAssignment;
     private final Assignment defaultValueAssignment;
     private final Parameter sourceParameter;
@@ -243,7 +244,8 @@ public class MapMappingMethod extends NormalTypeMappingMethod {
                 mapNullToDefault,
                 beforeMappingMethods,
                 afterMappingMethods,
-                sourceParameterPresenceCheck
+                sourceParameterPresenceCheck,
+                MapKeyMappingField.create( ctx, method, keySourceType, keyTargetType )
             );
         }
 
@@ -261,12 +263,13 @@ public class MapMappingMethod extends NormalTypeMappingMethod {
                              MethodReference factoryMethod, boolean mapNullToDefault,
                              List<LifecycleCallbackMethodReference> beforeMappingReferences,
                              List<LifecycleCallbackMethodReference> afterMappingReferences,
-                             PresenceCheck sourceParameterPresenceCheck) {
+                             PresenceCheck sourceParameterPresenceCheck, MapKeyMappingField keyMappings) {
         //CHECKSTYLE:ON
         super( method, annotations, existingVariableNames, factoryMethod, mapNullToDefault, beforeMappingReferences,
             afterMappingReferences );
 
         this.keyAssignment = keyAssignment;
+        this.keyMappings = keyMappings;
         this.valueAssignment = valueAssignment;
         this.defaultValueAssignment = defaultValueAssignment;
         Parameter sourceParameter = null;
@@ -300,6 +303,10 @@ public class MapMappingMethod extends NormalTypeMappingMethod {
 
     public List<Type> getResultElementTypes() {
         return getResultType().determineTypeArguments( Map.class );
+    }
+
+    public MapKeyMappingField getKeyMappings() {
+        return keyMappings;
     }
 
     public Assignment getKeyAssignment() {

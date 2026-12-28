@@ -165,6 +165,21 @@ public Map<Long, Date> stringStringMapToLongDateMap(Map<String, String> source) 
 
 In the same way as for iterables, a `null` key or value is not passed to a conversion (or to a method that does not accept `null`), but is put as `null` into the target map, so no entries are lost.
 
+==== Explicit map key mappings
+
+Use `@MapKeyMapping` on map-to-map mapping methods to rename selected keys. For example:
+
+[source, java]
+----
+@MapKeyMapping(source = "Cash_Amount", target = "value")
+@MapKeyMapping(source = "Date_Of_Money_Movement", target = "valueDate")
+Map<String, String> rename(Map<String, String> source);
+----
+
+Every explicit mapping is applied to the original source key. Keys that are not explicitly mapped use the usual key conversion, and values are mapped as before. The mapping is applied once per source entry; if multiple entries produce the same target key, the last entry visited replaces the previous one, as with ordinary map mappings.
+
+The source and target strings describe constants of their respective map key types. String keys are literal text; enum keys use their constant names; boxed primitive keys use their textual values (a long may end with `L`, and floating-point values must be finite). Invalid constants, duplicate source keys, and use on non-map mapping methods are reported during compilation.
+
 [[collection-mapping-strategies]]
 === Collection mapping strategies
 

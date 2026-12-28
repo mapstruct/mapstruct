@@ -31,6 +31,12 @@ public class SupportingConstructorFragment extends ModelElement {
         this.variableName = variableName;
     }
 
+    protected SupportingConstructorFragment(String variableName, Class<?> templateClass) {
+        this.templateName = getTemplateNameForClass( templateClass );
+        this.definingMethod = null;
+        this.variableName = variableName;
+    }
+
     @Override
     public String getTemplateName() {
         return templateName;
