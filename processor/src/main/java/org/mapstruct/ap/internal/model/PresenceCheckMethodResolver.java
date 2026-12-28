@@ -8,6 +8,9 @@ package org.mapstruct.ap.internal.model;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.Name;
+import javax.lang.model.type.DeclaredType;
 
 import org.mapstruct.ap.internal.gem.ConditionStrategyGem;
 import org.mapstruct.ap.internal.model.common.Parameter;
@@ -23,6 +26,8 @@ import org.mapstruct.ap.internal.model.source.selector.SelectedMethod;
 import org.mapstruct.ap.internal.model.source.selector.SelectionContext;
 import org.mapstruct.ap.internal.model.source.selector.SelectionCriteria;
 import org.mapstruct.ap.internal.util.Message;
+import org.mapstruct.ap.internal.util.MessageConstants;
+import org.mapstruct.ap.internal.util.Strings;
 import org.mapstruct.ap.internal.util.accessor.Nullability;
 
 /**
@@ -48,6 +53,10 @@ public final class PresenceCheckMethodResolver {
         );
 
         if ( matchingMethods.isEmpty() ) {
+            if ( selectionParameters != null && ( !selectionParameters.getConditionQualifiers().isEmpty()
+                || !selectionParameters.getConditionQualifyingNames().isEmpty() ) ) {
+                printNoQualifyingConditionMessage( method, selectionParameters, ctx );
+            }
             return null;
         }
 
@@ -212,5 +221,44 @@ public final class PresenceCheckMethodResolver {
         availableMethods.addAll( sourceModelMethods );
 
         return availableMethods;
+    }
+
+    private static void printNoQualifyingConditionMessage(
+        Method method,
+        SelectionParameters selectionParameters,
+        MappingBuilderContext ctx
+    ) {
+        List<String> annotations = selectionParameters.getConditionQualifiers().stream()
+            .filter( DeclaredType.class::isInstance )
+            .map( DeclaredType.class::cast )
+            .map( DeclaredType::asElement )
+            .map( Element::getSimpleName )
+            .map( Name::toString )
+            .map( a -> "@" + a )
+            .collect( Collectors.toList() );
+        List<String> names = selectionParameters.getConditionQualifyingNames();
+
+        if ( !annotations.isEmpty() && !names.isEmpty() ) {
+            ctx.getMessager().printMessage(
+                method.getExecutable(),
+                Message.GENERAL_NO_QUALIFYING_METHOD_COMBINED,
+                Strings.join( names, MessageConstants.AND ),
+                Strings.join( annotations, MessageConstants.AND )
+            );
+        }
+        else if ( !annotations.isEmpty() ) {
+            ctx.getMessager().printMessage(
+                method.getExecutable(),
+                Message.GENERAL_NO_QUALIFYING_METHOD_ANNOTATION,
+                Strings.join( annotations, MessageConstants.AND )
+            );
+        }
+        else {
+            ctx.getMessager().printMessage(
+                method.getExecutable(),
+                Message.GENERAL_NO_QUALIFYING_METHOD_NAMED,
+                Strings.join( names, MessageConstants.AND )
+            );
+        }
     }
 }
