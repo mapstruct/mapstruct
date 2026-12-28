@@ -2402,6 +2402,11 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             return false;
         }
 
+        if ( sourceParametersReassignments.containsKey( parameter.getName() ) ) {
+            // The reassignment (e.g. the value of an Optional) is only declared inside the presence check
+            return true;
+        }
+
         List<PropertyMapping> mappings = propertyMappingsByParameter( parameter );
         if ( mappings.size() == 1 && doesNotNeedPresenceCheckForSourceParameter( mappings.get( 0 ) ) ) {
             return false;
