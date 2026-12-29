@@ -262,6 +262,13 @@ public class NativeTypes {
         }
     }
 
+    private static String toFloatingPointString(String val, int radix) {
+        if ( radix == 16 ) {
+            return val.startsWith( "-" ) ? "-0x" + val.substring( 1 ) : "0x" + val;
+        }
+        return val;
+    }
+
     private static class DoubleAnalyzer implements LiteralAnalyzer {
 
         @Override
@@ -270,7 +277,7 @@ public class NativeTypes {
 
                 @Override
                 void parse(String val, int radix) {
-                    double d = Double.parseDouble( radix == 16 ? "0x" + val : val );
+                    double d = Double.parseDouble( toFloatingPointString( val, radix ) );
                     if ( doubleHasBecomeZero( d  ) ) {
                         throw new NumberFormatException( "floating point number too small" );
                     }
@@ -297,7 +304,7 @@ public class NativeTypes {
             NumberRepresentation br = new NumberRepresentation( s, false, false, true ) {
                 @Override
                 void parse(String val, int radix) {
-                    float f = Float.parseFloat( radix == 16 ? "0x" + val : val );
+                    float f = Float.parseFloat( toFloatingPointString( val, radix ) );
                     if ( doubleHasBecomeZero( f  ) ) {
                         throw new NumberFormatException( "floating point number too small" );
                     }

@@ -304,6 +304,9 @@ public class NativeTypesTest {
         assertThat( getLiteral( int.class.getCanonicalName(), "-0xffaa" ) ).isNotNull();
         assertThat( getLiteral( int.class.getCanonicalName(), "-0377_7777" ) ).isNotNull();
         assertThat( getLiteral( int.class.getCanonicalName(), "-0b1111_1111" ) ).isNotNull();
+        assertThat( getLiteral( double.class.getCanonicalName(), "-0x1.0p0" ) ).isEqualTo( double.class );
+        assertThat( getLiteral( double.class.getCanonicalName(), "-0x0.001P-1062d" ) ).isEqualTo( double.class );
+        assertThat( getLiteral( float.class.getCanonicalName(), "-0x1.0p-149f" ) ).isEqualTo( float.class );
     }
 
     @Test
