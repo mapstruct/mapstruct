@@ -17,7 +17,7 @@ import org.mapstruct.ap.internal.model.common.TypeFactory;
  *
  * @author Ben Zegveld
  */
-public class NewInstanceSetterWrapperForCollectionsAndMaps extends SetterWrapperForCollectionsAndMapsWithNullCheck {
+public class NewInstanceSetterWrapperForCollectionsAndMaps extends SetterWrapperForCollectionsAndMaps {
 
     private String instanceVar;
 
@@ -38,6 +38,7 @@ public class NewInstanceSetterWrapperForCollectionsAndMaps extends SetterWrapper
             typeFactory,
             fieldAssignment,
             nullHandling,
+            true,
             mustCastForNull
         );
         this.instanceVar = decoratedAssignment.createUniqueVarName( targetType.getName() );

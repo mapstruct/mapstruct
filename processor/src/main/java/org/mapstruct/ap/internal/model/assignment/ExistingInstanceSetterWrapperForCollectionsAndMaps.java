@@ -26,7 +26,7 @@ import org.mapstruct.ap.internal.model.common.TypeFactory;
  * @author Sjaak Derksen
  */
 public class ExistingInstanceSetterWrapperForCollectionsAndMaps
-    extends SetterWrapperForCollectionsAndMapsWithNullCheck {
+    extends SetterWrapperForCollectionsAndMaps {
 
     private final NullHandling existingTargetNullHandling;
     private final Type targetType;
@@ -37,6 +37,7 @@ public class ExistingInstanceSetterWrapperForCollectionsAndMaps
         String nullCheckLocalVarName,
         NullHandling existingTargetNullHandling,
         NullHandling missingTargetNullHandling,
+        boolean copy,
         TypeFactory typeFactory,
         boolean fieldAssignment) {
 
@@ -48,6 +49,7 @@ public class ExistingInstanceSetterWrapperForCollectionsAndMaps
             typeFactory,
             fieldAssignment,
             missingTargetNullHandling,
+            copy,
             false
         );
         this.existingTargetNullHandling = existingTargetNullHandling;

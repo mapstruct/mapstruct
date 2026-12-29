@@ -27,8 +27,14 @@ import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.
 /**
  * Decides when a value is assigned to a target property, and what happens otherwise.
  * <p>
- * All rules about null handling of property assignments belong here. The assignment wrappers and their templates must
- * not decide this again.
+ * New rules about null handling of property assignments belong here. The assignment wrappers and their templates only
+ * print this decision and must not decide it again. A few related decisions are still made elsewhere:
+ * <ul>
+ * <li>{@code PropertyMapping} checks the result for a target that is not nullable</li>
+ * <li>{@code CollectionAssignmentBuilder} falls back from {@code SET_TO_DEFAULT} to {@code IGNORE} if no empty instance
+ * can be created, and decides when a collection is copied</li>
+ * <li>{@code GetterWrapperForCollectionsAndMaps.ftl} decides when the collection returned by a getter is cleared</li>
+ * </ul>
  * <p>
  * The variables of the source have to be final before one of the {@code for} methods is called, since the checks refer
  * to them.

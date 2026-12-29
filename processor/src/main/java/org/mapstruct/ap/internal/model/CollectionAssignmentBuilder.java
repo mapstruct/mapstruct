@@ -17,9 +17,9 @@ import org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem;
 import org.mapstruct.ap.internal.model.assignment.ExistingInstanceSetterWrapperForCollectionsAndMaps;
 import org.mapstruct.ap.internal.model.assignment.GetterWrapperForCollectionsAndMaps;
 import org.mapstruct.ap.internal.model.assignment.NewInstanceSetterWrapperForCollectionsAndMaps;
+import org.mapstruct.ap.internal.model.assignment.NullHandling;
 import org.mapstruct.ap.internal.model.assignment.SetterWrapper;
 import org.mapstruct.ap.internal.model.assignment.SetterWrapperForCollectionsAndMaps;
-import org.mapstruct.ap.internal.model.assignment.SetterWrapperForCollectionsAndMapsWithNullCheck;
 import org.mapstruct.ap.internal.model.assignment.UpdateWrapper;
 import org.mapstruct.ap.internal.model.assignment.WrapperForCollectionsAndMaps;
 import org.mapstruct.ap.internal.model.common.Assignment;
@@ -39,27 +39,18 @@ import static org.mapstruct.ap.internal.util.Collections.first;
 /**
  * A builder that is used for creating an assignment to a collection.
  *
- * The created assignments to the following null checks:
+ * It picks how the collection or map is written:
  * <ul>
- *     <li>source-null-check - For this the {@link SetterWrapperForCollectionsAndMapsWithNullCheck} is used when a
- *     direct assignment is done or the {@link org.mapstruct.NullValueCheckStrategy} is
- *     {@link org.mapstruct.NullValueCheckStrategy#ALWAYS}. It is also done in
- *     {@link ExistingInstanceSetterWrapperForCollectionsAndMaps} which extends
- *     {@link SetterWrapperForCollectionsAndMapsWithNullCheck}</li>
- *     <li>target-null-check - Done in the {@link ExistingInstanceSetterWrapperForCollectionsAndMaps}</li>
- *     <li>local-var-null-check - Done in {@link ExistingInstanceSetterWrapperForCollectionsAndMaps}, and
- *     {@link SetterWrapperForCollectionsAndMapsWithNullCheck}</li>
+ *     <li>{@link UpdateWrapper} - an update method is called with the collection or map of the target</li>
+ *     <li>{@link ExistingInstanceSetterWrapperForCollectionsAndMaps} - an update method fills the existing collection
+ *     or map of the target, or calls the setter if there is none</li>
+ *     <li>{@link SetterWrapperForCollectionsAndMaps} - the setter is called, with or without a copy</li>
+ *     <li>{@link NewInstanceSetterWrapperForCollectionsAndMaps} - the setter is called with a new instance that has
+ *     been filled, since there is no copy constructor</li>
+ *     <li>{@link GetterWrapperForCollectionsAndMaps} - there is no setter, the result of the getter is filled</li>
  * </ul>
  *
- * A local-var-null-check is needed in the following cases:
- *
- * <ul>
- *     <li>Presence check with direct assignment - We need a null check before setting, because we use the copy
- *     constructor</li>
- *     <li>Presence check for existing instance mapping - We need the null check because we call addAll / putAll.</li>
- *     <li>No Presence check and direct assignment - We use the copy constructor</li>
- *     <li>No Presence check and {@link org.mapstruct.NullValueCheckStrategy#ALWAYS} - the user requested one</li>
- * </ul>
+ * When the value is checked for {@code null}, and what happens otherwise, is decided by {@link NullHandlingResolver}.
  *
  * @author Filip Hrisafov
  */
@@ -191,21 +182,18 @@ public class CollectionAssignmentBuilder {
                     localVarName,
                     nullHandlingResolver.forExistingCollection( result, localVarName ),
                     nullHandlingResolver.forMissingCollection( result, localVarName ),
+                    needsCopy( result, true ),
                     ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment()
                 );
             }
             else if ( method.isUpdateMethod() && strategy == IGNORE ) {
                 String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
-                result = new SetterWrapperForCollectionsAndMapsWithNullCheck(
+                result = createSetterWrapper(
                     result,
-                    method.getThrownTypes(),
-                    targetType,
                     localVarName,
-                    ctx.getTypeFactory(),
-                    targetAccessorType.isFieldAssignment(),
                     nullHandlingResolver.forCollectionSetter( result, localVarName ),
-                    mustCastForNull
+                    needsCopy( result, true )
                 );
             }
             else if ( result.needsParameterNullCheck() ) {
@@ -223,53 +211,42 @@ public class CollectionAssignmentBuilder {
                     null
                 );
             }
-            else if ( nullHandlingResolver.collectionSetterNeedsSourceCheck( result )
-                && canBeMappedOrDirectlyAssigned( result ) ) {
-
-                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
-                result = new SetterWrapperForCollectionsAndMapsWithNullCheck(
-                    result,
-                    method.getThrownTypes(),
-                    targetType,
-                    localVarName,
-                    ctx.getTypeFactory(),
-                    targetAccessorType.isFieldAssignment(),
-                    nullHandlingResolver.forCollectionSetter( result, localVarName ),
-                    mustCastForNull
-                );
-            }
-            else if ( canBeMappedOrDirectlyAssigned( result ) ) {
-                //TODO init default value
-
-                // target accessor is setter, so wrap the setter in setter map/ collection handling
-                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
-                result = new SetterWrapperForCollectionsAndMaps(
-                    result,
-                    method.getThrownTypes(),
-                    targetType,
-                    localVarName,
-                    targetAccessorType.isFieldAssignment()
-                );
-            }
-            else if ( hasNoArgsConstructor() ) {
-                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
-                result = new NewInstanceSetterWrapperForCollectionsAndMaps(
-                    result,
-                    method.getThrownTypes(),
-                    targetType,
-                    localVarName,
-                    ctx.getTypeFactory(),
-                    targetAccessorType.isFieldAssignment(),
-                    nullHandlingResolver.forCollectionSetter( result, localVarName ),
-                    mustCastForNull
-                );
-            }
             else {
-                ctx.getMessager().printMessage(
-                    method.getExecutable(),
-                    Message.PROPERTYMAPPING_NO_SUITABLE_COLLECTION_OR_MAP_CONSTRUCTOR,
-                    targetType
-                );
+                boolean needsSourceCheck = nullHandlingResolver.collectionSetterNeedsSourceCheck( result );
+                if ( canBeMappedOrDirectlyAssigned( result ) ) {
+                    //TODO init default value
+
+                    // target accessor is setter, so wrap the setter in setter map/ collection handling
+                    String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
+                    result = createSetterWrapper(
+                        result,
+                        localVarName,
+                        needsSourceCheck
+                            ? nullHandlingResolver.forCollectionSetter( result, localVarName )
+                            : NullHandling.none(),
+                        needsCopy( result, needsSourceCheck )
+                    );
+                }
+                else if ( hasNoArgsConstructor() ) {
+                    String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
+                    result = new NewInstanceSetterWrapperForCollectionsAndMaps(
+                        result,
+                        method.getThrownTypes(),
+                        targetType,
+                        localVarName,
+                        ctx.getTypeFactory(),
+                        targetAccessorType.isFieldAssignment(),
+                        nullHandlingResolver.forCollectionSetter( result, localVarName ),
+                        mustCastForNull
+                    );
+                }
+                else {
+                    ctx.getMessager().printMessage(
+                        method.getExecutable(),
+                        Message.PROPERTYMAPPING_NO_SUITABLE_COLLECTION_OR_MAP_CONSTRUCTOR,
+                        targetType
+                    );
+                }
             }
         }
         else {
@@ -295,6 +272,30 @@ public class CollectionAssignmentBuilder {
         }
 
         return result;
+    }
+
+    private Assignment createSetterWrapper(Assignment rhs, String localVarName, NullHandling nullHandling,
+                                           boolean copy) {
+        return new SetterWrapperForCollectionsAndMaps(
+            rhs,
+            method.getThrownTypes(),
+            targetType,
+            localVarName,
+            ctx.getTypeFactory(),
+            targetAccessorType.isFieldAssignment(),
+            nullHandling,
+            copy,
+            mustCastForNull
+        );
+    }
+
+    /**
+     * A collection or map that is assigned directly has to be copied, so that the source and the target do not share
+     * the same instance.
+     */
+    private static boolean needsCopy(Assignment rhs, boolean needsSourceCheck) {
+        // #4118: whether the source is checked should not matter here
+        return rhs.getType() == AssignmentType.DIRECT && needsSourceCheck;
     }
 
     private NullHandlingResolver nullHandlingResolver(NullValuePropertyMappingStrategyGem strategy) {
