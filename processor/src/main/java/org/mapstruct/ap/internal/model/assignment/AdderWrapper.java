@@ -27,15 +27,18 @@ public class AdderWrapper extends AssignmentWrapper {
     private final List<Type> thrownTypesToExclude;
     private final Type adderType;
     private final boolean adderAcceptsNull;
+    private final NullHandling nullHandling;
 
     public AdderWrapper( Assignment rhs,
                          List<Type> thrownTypesToExclude,
                          boolean fieldAssignment,
                          String adderIteratorName,
-                         boolean adderAcceptsNull ) {
+                         boolean adderAcceptsNull,
+                         NullHandling nullHandling ) {
         super( rhs, fieldAssignment );
         this.thrownTypesToExclude = thrownTypesToExclude;
         this.adderAcceptsNull = adderAcceptsNull;
+        this.nullHandling = nullHandling;
         // a method local var has been added earlier.
 
 
@@ -71,8 +74,8 @@ public class AdderWrapper extends AssignmentWrapper {
         return adderType;
     }
 
-    public boolean isIncludeSourceNullCheck() {
-        return true;
+    public NullHandling getNullHandling() {
+        return nullHandling;
     }
 
     /**

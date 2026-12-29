@@ -13,7 +13,6 @@ import java.util.stream.Stream;
 
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.Type;
-import org.mapstruct.ap.internal.util.Nouns;
 
 import static org.mapstruct.ap.internal.util.Collections.first;
 
@@ -26,15 +25,15 @@ public class StreamAdderWrapper extends AssignmentWrapper {
 
     private final List<Type> thrownTypesToExclude;
     private final Type adderType;
+    private final NullHandling nullHandling;
 
     public StreamAdderWrapper(Assignment rhs,
                               List<Type> thrownTypesToExclude,
                               boolean fieldAssignment,
-                              String targetPropertyName ) {
+                              NullHandling nullHandling ) {
         super( rhs, fieldAssignment );
         this.thrownTypesToExclude = thrownTypesToExclude;
-        String desiredName = Nouns.singularize( targetPropertyName );
-        rhs.setSourceLocalVarName( rhs.createUniqueVarName( desiredName ) );
+        this.nullHandling = nullHandling;
         adderType = first( getSourceType().determineTypeArguments( Stream.class ) );
     }
 
@@ -56,16 +55,8 @@ public class StreamAdderWrapper extends AssignmentWrapper {
         return adderType;
     }
 
-    public boolean isIncludeSourceNullCheck() {
-        return true;
-    }
-
-    public boolean isSetExplicitlyToNull() {
-        return false;
-    }
-
-    public boolean isSetExplicitlyToDefault() {
-        return false;
+    public NullHandling getNullHandling() {
+        return nullHandling;
     }
 
     @Override

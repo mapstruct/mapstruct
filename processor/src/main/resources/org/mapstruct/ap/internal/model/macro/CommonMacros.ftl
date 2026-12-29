@@ -5,34 +5,8 @@
     Licensed under the Apache License version 2.0, available at http://www.apache.org/licenses/LICENSE-2.0
 
 -->
-<#--
-  macro: handleSourceReferenceNullCheck
-
-  purpose: macro surrounds nested with either a source presence checker or a null check. It acts directly on the
-           source reference. It adds an else clause with the default assigment when applicable.
-
-           requires: caller to implement boolean:getIncludeSourceNullCheck()
--->
 <#-- @ftlvariable name="ext" type="java.util.Map" -->
 <#-- @ftlvariable name="ext.targetType" type="org.mapstruct.ap.internal.model.common.Type" -->
-<#macro handleSourceReferenceNullCheck>
-    <#if sourcePresenceCheckerReference??>
-        if ( <@includeModel object=sourcePresenceCheckerReference
-               targetPropertyName=ext.targetPropertyName
-               sourcePropertyName=ext.sourcePropertyName
-               targetType=ext.targetType/> ) {
-            <#nested>
-        }
-        <@elseDefaultAssignment/>
-    <#elseif includeSourceNullCheck || ext.defaultValueAssignment??>
-        if ( <#if sourceLocalVarName??>${sourceLocalVarName}<#else>${sourceReference}</#if><#if sourceType.optionalType>.isPresent()<#else> != null</#if> ) {
-            <#nested>
-        }
-        <@elseDefaultAssignment/>
-    <#else>
-        <#nested>
-    </#if>
-</#macro>
 <#--
   macro: nullHandling
 
@@ -96,7 +70,7 @@
     </#if>
 </#macro>
 <#--
-    local macro related to handleSourceReferenceNullCheck
+    local macro related to handleLocalVarNullCheck
     note: the <#elseif setExplicitlyToDefault || setExplicitlyToNull> is only relevant for update mappings
           the default value takes precedence
 -->

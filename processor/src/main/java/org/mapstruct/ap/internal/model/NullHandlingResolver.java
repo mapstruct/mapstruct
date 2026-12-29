@@ -180,6 +180,28 @@ class NullHandlingResolver {
         return new NullHandling( sourceCheck, null, otherwiseByStrategy() );
     }
 
+    /**
+     * @param rhs the source right hand side
+     *
+     * @return the null handling for looping over the source and calling an adder
+     */
+    NullHandling forAdder(Assignment rhs) {
+        return new NullHandling(
+            sourceCheck( rhs ),
+            null,
+            defaultValueOr( rhs, Otherwise.NOTHING )
+        );
+    }
+
+    /**
+     * @param rhs the source right hand side
+     *
+     * @return the null handling for copying an array
+     */
+    NullHandling forArrayCopy(Assignment rhs) {
+        return new NullHandling( sourceCheck( rhs ), null, defaultValueOr( rhs, otherwiseByStrategy() ) );
+    }
+
     private PresenceCheck sourceCheck(Assignment rhs) {
         PresenceCheck presenceCheck = rhs.getSourcePresenceCheckerReference();
         return presenceCheck != null ? presenceCheck : checkFor( rhs.getSourceType(), sourceVariable( rhs ) );

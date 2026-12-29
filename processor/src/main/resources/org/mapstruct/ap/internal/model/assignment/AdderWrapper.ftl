@@ -9,7 +9,7 @@
 <#import "../macro/CommonMacros.ftl" as lib>
 <@lib.handleExceptions>
     <@lib.sourceLocalVarAssignment/>
-    <@lib.handleSourceReferenceNullCheck>
+    <@lib.nullHandling handling=nullHandling>
         for ( <@includeModel object=adderType.typeBound/> ${sourceLoopVarName} : <#if sourceLocalVarName??>${sourceLocalVarName}<#else>${sourceReference}</#if> ) {
           <#if includeElementNullCheck>
           if ( ${sourceLoopVarName} != null ) {
@@ -24,5 +24,5 @@
           <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><@lib.handleAssignment/></@lib.handleWrite>;
           </#if>
       }
-    </@lib.handleSourceReferenceNullCheck>
+    </@lib.nullHandling>
 </@lib.handleExceptions>

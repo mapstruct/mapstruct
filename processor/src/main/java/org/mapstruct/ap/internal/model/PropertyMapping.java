@@ -55,6 +55,7 @@ import org.mapstruct.ap.internal.model.source.SelectionParameters;
 import org.mapstruct.ap.internal.model.source.selector.SelectionCriteria;
 import org.mapstruct.ap.internal.util.Message;
 import org.mapstruct.ap.internal.util.NativeTypes;
+import org.mapstruct.ap.internal.util.Nouns;
 import org.mapstruct.ap.internal.util.Strings;
 import org.mapstruct.ap.internal.util.accessor.Accessor;
 import org.mapstruct.ap.internal.util.accessor.AccessorType;
@@ -63,7 +64,6 @@ import org.mapstruct.ap.internal.util.accessor.ReadAccessor;
 
 import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
-import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_NULL;
 import static org.mapstruct.ap.internal.model.ForgedMethod.forElementMapping;
 import static org.mapstruct.ap.internal.model.ForgedMethod.forParameterMapping;
 import static org.mapstruct.ap.internal.model.ForgedMethod.forPropertyMapping;
@@ -657,12 +657,18 @@ public class PropertyMapping extends ModelElement {
                     method.getThrownTypes(),
                     isFieldAssignment(),
                     adderIteratorName,
-                    targetWriteAccessor.getNullability().isNullable()
+                    targetWriteAccessor.getNullability().isNullable(),
+                    nullHandlingResolver().forAdder( result )
                 );
             }
             else if ( result.getSourceType().isStreamType() ) {
+                result.setSourceLocalVarName( result.createUniqueVarName( Nouns.singularize( adderIteratorName ) ) );
                 result = new StreamAdderWrapper(
-                    result, method.getThrownTypes(), isFieldAssignment(), adderIteratorName );
+                    result,
+                    method.getThrownTypes(),
+                    isFieldAssignment(),
+                    nullHandlingResolver().forAdder( result )
+                );
             }
             else {
                 // Possibly adding null to a target collection. So should be surrounded by an null check.
@@ -720,15 +726,15 @@ public class PropertyMapping extends ModelElement {
         private Assignment assignToArray(Type targetType, Assignment rightHandSide) {
 
             Type arrayType = ctx.getTypeFactory().getType( Arrays.class );
+            rightHandSide.setSourceLocalVarName( rightHandSide.createUniqueVarName( targetPropertyName ) );
             //TODO init default value
             return new ArrayCopyWrapper(
                 rightHandSide,
-                targetPropertyName,
                 arrayType,
                 targetType,
                 isFieldAssignment(),
-                nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                nvpms == SET_TO_DEFAULT );
+                nullHandlingResolver().forArrayCopy( rightHandSide )
+            );
         }
 
         private SourceRHS getSourceRHS( SourceReference sourceReference ) {
