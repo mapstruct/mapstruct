@@ -1909,10 +1909,14 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
             if ( method.getOptions().getBeanMapping().isIgnoredByDefault() ) {
                 return ReportingPolicyGem.IGNORE;
             }
-            if ( method.getOptions().getBeanMapping() != null ) {
-                return method.getOptions().getBeanMapping().unmappedTargetPolicy();
+            ReportingPolicyGem policy = method.getOptions().getBeanMapping() != null
+                ? method.getOptions().getBeanMapping().unmappedTargetPolicy()
+                : method.getOptions().getMapper().unmappedTargetPolicy();
+            // Explicit-only nested mappings historically permit partial targets unless strict reporting is requested.
+            if ( mappingReferences.isRestrictToDefinedMappings() && policy != ReportingPolicyGem.ERROR ) {
+                return ReportingPolicyGem.IGNORE;
             }
-            return method.getOptions().getMapper().unmappedTargetPolicy();
+            return policy;
         }
 
         private void reportErrorForUnmappedTargetPropertiesIfRequired(Type resultType,
@@ -1980,7 +1984,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         }
 
         private ReportingPolicyGem getUnmappedSourcePolicy() {
-            if ( mappingReferences.isForForgedMethods() ) {
+            if ( mappingReferences.isForForgedMethods() || mappingReferences.isRestrictToDefinedMappings() ) {
                 return ReportingPolicyGem.IGNORE;
             }
             return method.getOptions().getBeanMapping().unmappedSourcePolicy();
