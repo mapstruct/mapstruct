@@ -65,6 +65,28 @@ public abstract class RepeatableAnnotations<SINGULAR extends Gem, MULTIPLE exten
     protected abstract void addInstances(MULTIPLE gems, Element source, Set<OPTIONS> mappings);
 
     /**
+     * @param gem the annotation gem to be processed
+     * @param source the source element where the request originated from
+     * @param annotatedElement the element the annotation is present on: the source element itself or an annotation
+     * that is used as a composition of the processed annotations
+     * @param mappings the collection of completed processing
+     */
+    protected void addInstance(SINGULAR gem, Element source, Element annotatedElement, Set<OPTIONS> mappings) {
+        addInstance( gem, source, mappings );
+    }
+
+    /**
+     * @param gems the annotation gems to be processed
+     * @param source the source element where the request originated from
+     * @param annotatedElement the element the annotation is present on: the source element itself or an annotation
+     * that is used as a composition of the processed annotations
+     * @param mappings the collection of completed processing
+     */
+    protected void addInstances(MULTIPLE gems, Element source, Element annotatedElement, Set<OPTIONS> mappings) {
+        addInstances( gems, source, mappings );
+    }
+
+    /**
      * Retrieves the processed annotations.
      *
      * @param source The source element of interest
@@ -92,12 +114,12 @@ public abstract class RepeatableAnnotations<SINGULAR extends Gem, MULTIPLE exten
             if ( isAnnotation( lElement, singularFqn ) ) {
                 // although getInstanceOn does a search on annotation mirrors, the order is preserved
                 SINGULAR mapping = singularInstanceOn( element );
-                addInstance( mapping, source, mappingOptions );
+                addInstance( mapping, source, element, mappingOptions );
             }
             else if ( isAnnotation( lElement, multipleFqn ) ) {
                 // although getInstanceOn does a search on annotation mirrors, the order is preserved
                 MULTIPLE mappings = multipleInstanceOn( element );
-                addInstances( mappings, source, mappingOptions );
+                addInstances( mappings, source, element, mappingOptions );
             }
             else if ( !isAnnotationInPackage( lElement, JAVA_LANG_ANNOTATION_PGK )
                 && !isAnnotationInPackage( lElement, ORG_MAPSTRUCT_PKG )
