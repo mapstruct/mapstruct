@@ -19,6 +19,7 @@ import org.mapstruct.ap.internal.util.Message;
 import org.mapstruct.ap.internal.util.accessor.Nullability;
 
 import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
+import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.CLEAR;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_NULL;
@@ -200,6 +201,119 @@ class NullHandlingResolver {
      */
     NullHandling forArrayCopy(Assignment rhs) {
         return new NullHandling( sourceCheck( rhs ), null, defaultValueOr( rhs, otherwiseByStrategy() ) );
+    }
+
+    /**
+     * Checks whether the source of a collection or map has to be checked before it is passed to a setter
+     *
+     * @param rhs the source right hand side
+     * @return whether to include a null / presence check or not
+     */
+    boolean collectionSetterNeedsSourceCheck(Assignment rhs) {
+        // JSpecify: source @NonNull means the value is guaranteed non-null, skip the wrapper.
+        // The nullability of the assignment itself only describes its result and not the source.
+        if ( isSourceJSpecifyNonNull() ) {
+            ctx.getMessager().note( 2,
+                Message.PROPERTYMAPPING_JSPECIFY_SKIP_NULL_CHECK_NON_NULL_SOURCE,
+                targetPropertyName
+            );
+            return false;
+        }
+
+        if ( rhs.getSourcePresenceCheckerReference() != null ) {
+            // If there is a source presence check then we should do a null check
+            return true;
+        }
+
+        if ( nvcs == ALWAYS || hasDefaultValueOrDefaultExpression ) {
+            // NullValueCheckStrategy is ALWAYS or there is a default value -> do a null check
+            return true;
+        }
+
+        if ( nvpms == SET_TO_DEFAULT ) {
+            // NullValuePropertyMappingStrategy is SET_TO_DEFAULT -> do a null check
+            return true;
+        }
+
+        // a direct assignment is always checked
+        return rhs.getType().isDirect();
+    }
+
+    /**
+     * @param rhs the source right hand side
+     * @param valueVariableName the variable for the evaluated collection or map
+     *
+     * @return the null handling for passing a collection or map to a setter
+     */
+    NullHandling forCollectionSetter(Assignment rhs, String valueVariableName) {
+        Otherwise strategy = otherwiseByStrategy();
+        return forCollection( rhs, valueVariableName, strategy, strategy );
+    }
+
+    /**
+     * @param rhs the source right hand side
+     * @param valueVariableName the variable for the evaluated collection or map
+     *
+     * @return the null handling for updating the collection or map of the target
+     */
+    NullHandling forExistingCollection(Assignment rhs, String valueVariableName) {
+        Otherwise strategy = nvpms == CLEAR ? Otherwise.CLEAR : otherwiseByStrategy();
+        // The strategy is not applied if there is an explicit presence check
+        Otherwise otherwise = rhs.getSourcePresenceCheckerReference() != null ? Otherwise.NOTHING : strategy;
+        return forCollection( rhs, valueVariableName, otherwise, strategy );
+    }
+
+    /**
+     * @param rhs the source right hand side
+     * @param valueVariableName the variable for the evaluated collection or map
+     *
+     * @return the null handling for an update method, when the collection or map of the target is {@code null}
+     */
+    NullHandling forMissingCollection(Assignment rhs, String valueVariableName) {
+        // The target is already null, so there is nothing to do for the other strategies.
+        // The strategy is not applied if there is an explicit presence check
+        boolean setToDefault = nvpms == SET_TO_DEFAULT && rhs.getSourcePresenceCheckerReference() == null;
+        // The imports are covered by forExistingCollection
+        return forCollection(
+            rhs,
+            valueVariableName,
+            setToDefault ? Otherwise.SET_TO_DEFAULT : Otherwise.NOTHING,
+            Otherwise.NOTHING
+        );
+    }
+
+    /**
+     * @param rhs the source right hand side
+     * @param valueVariableName the variable for the evaluated collection or map
+     *
+     * @return the null handling for adding to the collection or map returned by the getter of the target
+     */
+    NullHandling forCollectionGetter(Assignment rhs, String valueVariableName) {
+        return forCollection( rhs, valueVariableName, Otherwise.NOTHING, Otherwise.NOTHING );
+    }
+
+    /**
+     * @param valueVariableName the variable for the evaluated constant or expression
+     *
+     * @return the null handling for adding a constant or an expression to the collection or map returned by the getter
+     * of the target
+     */
+    static NullHandling forConstantCollectionGetter(String valueVariableName) {
+        return new NullHandling( null, new NullPresenceCheck( valueVariableName ), Otherwise.NOTHING );
+    }
+
+    /**
+     * An explicit presence check is done on the source, otherwise the evaluated value is checked.
+     */
+    private NullHandling forCollection(Assignment rhs, String valueVariableName, Otherwise otherwise,
+                                       Otherwise strategy) {
+        PresenceCheck presenceCheck = rhs.getSourcePresenceCheckerReference();
+        return new NullHandling(
+            presenceCheck,
+            presenceCheck == null ? new NullPresenceCheck( valueVariableName ) : null,
+            defaultValueOr( rhs, otherwise ),
+            strategy
+        );
     }
 
     private PresenceCheck sourceCheck(Assignment rhs) {

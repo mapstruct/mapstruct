@@ -9,12 +9,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem;
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.Type;
 import org.mapstruct.ap.internal.model.common.TypeFactory;
-
-import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 
 /**
  * This wrapper handles the situation where an assignment is done for an update method.
@@ -31,13 +28,15 @@ import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.
 public class ExistingInstanceSetterWrapperForCollectionsAndMaps
     extends SetterWrapperForCollectionsAndMapsWithNullCheck {
 
-    private final NullValuePropertyMappingStrategyGem nvpms;
+    private final NullHandling existingTargetNullHandling;
     private final Type targetType;
 
     public ExistingInstanceSetterWrapperForCollectionsAndMaps(Assignment decoratedAssignment,
         List<Type> thrownTypesToExclude,
         Type targetType,
-        NullValuePropertyMappingStrategyGem nvpms,
+        String nullCheckLocalVarName,
+        NullHandling existingTargetNullHandling,
+        NullHandling missingTargetNullHandling,
         TypeFactory typeFactory,
         boolean fieldAssignment) {
 
@@ -45,37 +44,33 @@ public class ExistingInstanceSetterWrapperForCollectionsAndMaps
             decoratedAssignment,
             thrownTypesToExclude,
             targetType,
+            nullCheckLocalVarName,
             typeFactory,
             fieldAssignment,
-            IGNORE, // the strategy is handled by the template of this wrapper
+            missingTargetNullHandling,
             false
         );
-        this.nvpms = nvpms;
+        this.existingTargetNullHandling = existingTargetNullHandling;
         this.targetType = targetType;
     }
 
     @Override
     public Set<Type> getImportTypes() {
         Set<Type> imported = new HashSet<>( super.getImportTypes() );
-        if ( isMapNullToDefault() && ( targetType.getImplementationType() != null ) ) {
+        if ( existingTargetNullHandling.isImportForDefault() && ( targetType.getImplementationType() != null ) ) {
             imported.addAll( getNewInstance().getImportTypes() );
         }
-        if ( isMapNullToDefault() && isEnumSet() ) {
+        if ( existingTargetNullHandling.isImportForDefault() && isEnumSet() ) {
             imported.addAll( targetType.getImportTypes() );
         }
         return imported;
     }
 
-    public boolean isIncludeElseBranch() {
-        return nvpms != IGNORE;
+    /**
+     * @return the null handling if the collection or map of the target exists. If it does not, then
+     * {@link #getNullHandling()} is used
+     */
+    public NullHandling getExistingTargetNullHandling() {
+        return existingTargetNullHandling;
     }
-
-    public boolean isMapNullToDefault() {
-        return nvpms == NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
-    }
-
-    public boolean isMapNullToClear() {
-        return nvpms == NullValuePropertyMappingStrategyGem.CLEAR;
-    }
-
 }

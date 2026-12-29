@@ -10,7 +10,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem;
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.NewInstanceCreation;
 import org.mapstruct.ap.internal.model.common.Type;
@@ -29,26 +28,28 @@ public class SetterWrapperForCollectionsAndMapsWithNullCheck extends WrapperForC
     private final Type targetType;
     private final TypeFactory typeFactory;
     private final NewInstanceCreation newInstance;
-    private final NullValuePropertyMappingStrategyGem nvpms;
+    private final NullHandling nullHandling;
     private final boolean mustCastForNull;
 
     public SetterWrapperForCollectionsAndMapsWithNullCheck(Assignment decoratedAssignment,
         List<Type> thrownTypesToExclude,
         Type targetType,
+        String nullCheckLocalVarName,
         TypeFactory typeFactory,
         boolean fieldAssignment,
-        NullValuePropertyMappingStrategyGem nvpms,
+        NullHandling nullHandling,
         boolean mustCastForNull) {
         super(
             decoratedAssignment,
             thrownTypesToExclude,
             targetType,
+            nullCheckLocalVarName,
             fieldAssignment
         );
         this.targetType = targetType;
         this.typeFactory = typeFactory;
         this.newInstance = NewInstanceCreation.forType( targetType );
-        this.nvpms = nvpms;
+        this.nullHandling = nullHandling;
         this.mustCastForNull = mustCastForNull;
     }
 
@@ -61,13 +62,13 @@ public class SetterWrapperForCollectionsAndMapsWithNullCheck extends WrapperForC
                 imported.add( typeFactory.getType( EnumSet.class ) );
             }
         }
-        if ( isDirectAssignment() || getSourcePresenceCheckerReference() == null ) {
+        if ( isDirectAssignment() || nullHandling.getValueCheck() != null ) {
             imported.addAll( getNullCheckLocalVarType().getImportTypes() );
         }
-        if ( isSetExplicitlyToDefault() ) {
+        if ( nullHandling.isImportForDefault() ) {
             imported.addAll( isEnumSet() ? targetType.getImportTypes() : newInstance.getImportTypes() );
         }
-        if ( isSetExplicitlyToNull() && mustCastForNull ) {
+        if ( nullHandling.isImportForNull() && mustCastForNull ) {
             imported.addAll( targetType.getImportTypes() );
         }
         return imported;
@@ -85,12 +86,8 @@ public class SetterWrapperForCollectionsAndMapsWithNullCheck extends WrapperForC
         return targetType.isEnumSet();
     }
 
-    public boolean isSetExplicitlyToNull() {
-        return nvpms == NullValuePropertyMappingStrategyGem.SET_TO_NULL;
-    }
-
-    public boolean isSetExplicitlyToDefault() {
-        return nvpms == NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
+    public NullHandling getNullHandling() {
+        return nullHandling;
     }
 
     public boolean isMustCastForNull() {

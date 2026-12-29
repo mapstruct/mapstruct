@@ -94,14 +94,6 @@ public class AdderWrapper extends AssignmentWrapper {
         return adderAcceptsNull;
     }
 
-    public boolean isSetExplicitlyToNull() {
-        return false;
-    }
-
-    public boolean isSetExplicitlyToDefault() {
-        return false;
-    }
-
     @Override
     public Set<Type> getImportTypes() {
         Set<Type> imported = new HashSet<>( super.getImportTypes() );

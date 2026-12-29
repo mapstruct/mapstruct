@@ -28,6 +28,7 @@ import org.mapstruct.ap.internal.model.assignment.NullHandling;
 import org.mapstruct.ap.internal.model.assignment.SetterWrapper;
 import org.mapstruct.ap.internal.model.assignment.StreamAdderWrapper;
 import org.mapstruct.ap.internal.model.assignment.UpdateWrapper;
+import org.mapstruct.ap.internal.model.assignment.WrapperForCollectionsAndMaps;
 import org.mapstruct.ap.internal.model.beanmapping.MappingReferences;
 import org.mapstruct.ap.internal.model.beanmapping.PropertyEntry;
 import org.mapstruct.ap.internal.model.beanmapping.SourceReference;
@@ -62,7 +63,6 @@ import org.mapstruct.ap.internal.util.accessor.AccessorType;
 import org.mapstruct.ap.internal.util.accessor.Nullability;
 import org.mapstruct.ap.internal.util.accessor.ReadAccessor;
 
-import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
 import static org.mapstruct.ap.internal.model.ForgedMethod.forElementMapping;
 import static org.mapstruct.ap.internal.model.ForgedMethod.forParameterMapping;
@@ -716,7 +716,7 @@ public class PropertyMapping extends ModelElement {
                 .targetAccessorType( targetAccessorType )
                 .rightHandSide( rightHandSide )
                 .assignment( rhs )
-                .nullValueCheckStrategy( hasDefaultValueOrDefaultExpression() ? ALWAYS : nvcs )
+                .nullValueCheckStrategy( nvcs )
                 .nullValuePropertyMappingStrategy( nvpms )
                 .hasDefaultValueOrDefaultExpression( hasDefaultValueOrDefaultExpression() )
                 .mustCastForNull( hasTwoOrMoreSettersWithName() )
@@ -1182,11 +1182,16 @@ public class PropertyMapping extends ModelElement {
                 else {
 
                     // target accessor is getter, so getter map/ collection handling
-                    assignment = new GetterWrapperForCollectionsAndMaps( assignment,
-                                                                         method.getThrownTypes(),
-                                                                         targetType,
-                                                                         isFieldAssignment()
-                                                                       );
+                    String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( assignment, targetType );
+                    assignment = new GetterWrapperForCollectionsAndMaps(
+                        assignment,
+                        method.getThrownTypes(),
+                        targetType,
+                        localVarName,
+                        NullHandlingResolver.forConstantCollectionGetter( localVarName ),
+                        false,
+                        isFieldAssignment()
+                    );
                 }
             }
             else if ( errorMessageDetails == null ) {
@@ -1274,11 +1279,16 @@ public class PropertyMapping extends ModelElement {
             }
             else {
                 // target accessor is getter, so wrap the setter in getter map/ collection handling
-                assignment = new GetterWrapperForCollectionsAndMaps( assignment,
-                                                                     method.getThrownTypes(),
-                                                                     targetType,
-                                                                     isFieldAssignment()
-                                                                   );
+                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( assignment, targetType );
+                assignment = new GetterWrapperForCollectionsAndMaps(
+                    assignment,
+                    method.getThrownTypes(),
+                    targetType,
+                    localVarName,
+                    NullHandlingResolver.forConstantCollectionGetter( localVarName ),
+                    false,
+                    isFieldAssignment()
+                );
             }
 
             return new PropertyMapping(

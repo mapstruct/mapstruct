@@ -13,11 +13,11 @@ if ( ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWriteAccesi
       <#if ext.existingInstanceMapping && !ignoreMapNull>
         ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWriteAccesing />.clear();
       </#if>
-      <@lib.handleLocalVarNullCheck needs_explicit_local_var=false>
+      <@lib.nullHandling handling=nullHandling variableType=nullCheckLocalVarType variableName=(nullHandling.valueCheck??)?then( nullCheckLocalVarName, "" )>
         <#if ext.existingInstanceMapping && ignoreMapNull>
             ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWriteAccesing />.clear();
         </#if>
-        ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWriteAccesing />.<#if ext.targetType.collectionType>addAll<#else>putAll</#if>( <@lib.handleWithAssignmentOrNullCheckVar/> );
-      </@lib.handleLocalVarNullCheck>
+        ${ext.targetBeanName}.${ext.targetWriteAccessorName}<@lib.handleWriteAccesing />.<#if ext.targetType.collectionType>addAll<#else>putAll</#if>( <#if nullHandling.valueCheck??>${nullCheckLocalVarName}<#else><@lib.handleAssignment/></#if> );
+      </@lib.nullHandling>
     </@lib.handleExceptions>
 }

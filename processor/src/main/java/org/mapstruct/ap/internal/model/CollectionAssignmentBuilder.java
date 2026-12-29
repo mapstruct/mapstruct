@@ -21,6 +21,7 @@ import org.mapstruct.ap.internal.model.assignment.SetterWrapper;
 import org.mapstruct.ap.internal.model.assignment.SetterWrapperForCollectionsAndMaps;
 import org.mapstruct.ap.internal.model.assignment.SetterWrapperForCollectionsAndMapsWithNullCheck;
 import org.mapstruct.ap.internal.model.assignment.UpdateWrapper;
+import org.mapstruct.ap.internal.model.assignment.WrapperForCollectionsAndMaps;
 import org.mapstruct.ap.internal.model.common.Assignment;
 import org.mapstruct.ap.internal.model.common.Assignment.AssignmentType;
 import org.mapstruct.ap.internal.model.common.SourceRHS;
@@ -30,9 +31,7 @@ import org.mapstruct.ap.internal.model.source.SelectionParameters;
 import org.mapstruct.ap.internal.util.Message;
 import org.mapstruct.ap.internal.util.accessor.Accessor;
 import org.mapstruct.ap.internal.util.accessor.AccessorType;
-import org.mapstruct.ap.internal.util.accessor.Nullability;
 
-import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
 import static org.mapstruct.ap.internal.util.Collections.first;
@@ -156,6 +155,7 @@ public class CollectionAssignmentBuilder {
         // A type without a parameterless constructor, e.g. EnumMap, cannot be set to an empty instance
         NullValuePropertyMappingStrategyGem strategy =
             nvpms == SET_TO_DEFAULT && !canCreateEmptyInstance() ? IGNORE : nvpms;
+        NullHandlingResolver nullHandlingResolver = nullHandlingResolver( strategy );
 
         if ( targetAccessorType == AccessorType.SETTER || targetAccessorType.isFieldAssignment() ) {
 
@@ -183,25 +183,28 @@ public class CollectionAssignmentBuilder {
                 );
             }
             else if ( method.isUpdateMethod() && !targetImmutable ) {
-
+                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
                 result = new ExistingInstanceSetterWrapperForCollectionsAndMaps(
                     result,
                     method.getThrownTypes(),
                     targetType,
-                    strategy,
+                    localVarName,
+                    nullHandlingResolver.forExistingCollection( result, localVarName ),
+                    nullHandlingResolver.forMissingCollection( result, localVarName ),
                     ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment()
                 );
             }
             else if ( method.isUpdateMethod() && strategy == IGNORE ) {
-
+                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
                 result = new SetterWrapperForCollectionsAndMapsWithNullCheck(
                     result,
                     method.getThrownTypes(),
                     targetType,
+                    localVarName,
                     ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment(),
-                    strategy,
+                    nullHandlingResolver.forCollectionSetter( result, localVarName ),
                     mustCastForNull
                 );
             }
@@ -213,23 +216,25 @@ public class CollectionAssignmentBuilder {
                     result,
                     method.getThrownTypes(),
                     targetAccessorType.isFieldAssignment(),
-                    nullHandlingResolver( strategy ).forSetter( result, true, null ),
+                    nullHandlingResolver.forSetter( result, true, null ),
                     mustCastForNull,
                     targetType,
                     null,
                     null
                 );
             }
-            else if ( setterWrapperNeedsSourceNullCheck( result, strategy )
+            else if ( nullHandlingResolver.collectionSetterNeedsSourceCheck( result )
                 && canBeMappedOrDirectlyAssigned( result ) ) {
 
+                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
                 result = new SetterWrapperForCollectionsAndMapsWithNullCheck(
                     result,
                     method.getThrownTypes(),
                     targetType,
+                    localVarName,
                     ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment(),
-                    strategy,
+                    nullHandlingResolver.forCollectionSetter( result, localVarName ),
                     mustCastForNull
                 );
             }
@@ -237,21 +242,25 @@ public class CollectionAssignmentBuilder {
                 //TODO init default value
 
                 // target accessor is setter, so wrap the setter in setter map/ collection handling
+                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
                 result = new SetterWrapperForCollectionsAndMaps(
                     result,
                     method.getThrownTypes(),
                     targetType,
+                    localVarName,
                     targetAccessorType.isFieldAssignment()
                 );
             }
             else if ( hasNoArgsConstructor() ) {
+                String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
                 result = new NewInstanceSetterWrapperForCollectionsAndMaps(
                     result,
                     method.getThrownTypes(),
                     targetType,
+                    localVarName,
                     ctx.getTypeFactory(),
                     targetAccessorType.isFieldAssignment(),
-                    strategy,
+                    nullHandlingResolver.forCollectionSetter( result, localVarName ),
                     mustCastForNull
                 );
             }
@@ -273,11 +282,14 @@ public class CollectionAssignmentBuilder {
             }
 
             // target accessor is getter, so wrap the setter in getter map/ collection handling
+            String localVarName = WrapperForCollectionsAndMaps.createLocalVarName( result, targetType );
             result = new GetterWrapperForCollectionsAndMaps(
                 result,
                 method.getThrownTypes(),
                 targetType,
-                nvpms,
+                localVarName,
+                nullHandlingResolver.forCollectionGetter( result, localVarName ),
+                nvpms == IGNORE,
                 targetAccessorType.isFieldAssignment()
             );
         }
@@ -301,47 +313,6 @@ public class CollectionAssignmentBuilder {
         return result.getType() != AssignmentType.DIRECT
                   || hasCopyConstructor()
                   || targetType.isEnumSet();
-    }
-
-    /**
-     * Checks whether the setter wrapper should include a null / presence check or not
-     *
-     * @param rhs the source right hand side
-     * @param strategy the strategy to apply when the source is {@code null}
-     * @return whether to include a null / presence check or not
-     */
-    private boolean setterWrapperNeedsSourceNullCheck(Assignment rhs, NullValuePropertyMappingStrategyGem strategy) {
-        // JSpecify: source @NonNull means the value is guaranteed non-null, skip the wrapper.
-        // The nullability of the assignment itself only describes its result and not the source.
-        Nullability sourceNullability = sourceRHS.getSourceNullability();
-        if ( sourceNullability.isNonNullable()
-                && sourceNullability.getCause() == Nullability.NullabilityCause.JSPECIFY ) {
-            ctx.getMessager().note( 2,
-                Message.PROPERTYMAPPING_JSPECIFY_SKIP_NULL_CHECK_NON_NULL_SOURCE,
-                targetPropertyName );
-            return false;
-        }
-
-        if ( rhs.getSourcePresenceCheckerReference() != null ) {
-            // If there is a source presence check then we should do a null check
-            return true;
-        }
-
-        if ( nvcs == ALWAYS ) {
-            // NullValueCheckStrategy is ALWAYS -> do a null check
-            return true;
-        }
-
-        if ( strategy == SET_TO_DEFAULT ) {
-            // NullValuePropertyMappingStrategy is SET_TO_DEFAULT -> do a null check
-            return true;
-        }
-
-        if ( rhs.getType().isDirect() ) {
-            return true;
-        }
-
-        return false;
     }
 
     private boolean canCreateEmptyInstance() {
