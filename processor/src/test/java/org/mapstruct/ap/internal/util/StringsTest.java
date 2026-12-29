@@ -52,6 +52,21 @@ public class StringsTest {
     }
 
     @Test
+    public void testCapitalizeEmptyString() {
+        assertThat( Strings.capitalize( "" ) ).isEmpty();
+    }
+
+    @Test
+    public void testDecapitalizeEmptyString() {
+        assertThat( Strings.decapitalize( "" ) ).isEmpty();
+    }
+
+    @Test
+    public void testGetSafeVariableNameWithEmptyString() {
+        assertThat( Strings.getSafeVariableName( "" ) ).isEmpty();
+    }
+
+    @Test
     public void testIsEmpty() {
         assertThat( Strings.isEmpty( null ) ).isTrue();
         assertThat( Strings.isEmpty( "" ) ).isTrue();
