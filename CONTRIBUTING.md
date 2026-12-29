@@ -14,7 +14,7 @@ When doing changes, keep the following best practices in mind:
 * Provide test cases
 * Use the code formatter for your IDE
   * [IntelliJ Formatter](https://github.com/mapstruct/mapstruct/blob/master/etc/mapstruct.xml)
-* Update the [reference documentation](mapstruct.org/documentation) on [mapstruct.org](mapstruct.org) where required
+* Update the [reference documentation](https://mapstruct.org/documentation/) on [mapstruct.org](https://mapstruct.org/) where required
 * Discuss new features you'd like to implement in the [discussions](https://github.com/mapstruct/mapstruct/discussions) before getting started
 * Check that there is no open pull request for the same issue before getting started
 * Create one pull request per feature
