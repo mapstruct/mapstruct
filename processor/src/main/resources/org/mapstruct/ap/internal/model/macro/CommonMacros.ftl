@@ -34,27 +34,65 @@
     </#if>
 </#macro>
 <#--
-  macro: nullCheckWithElseDefaultAssignment
+  macro: nullHandling
 
-  purpose: macro surrounds the nested code with `if ( variableName != null )` and adds an else
-           clause with the default assignment when applicable (see elseDefaultAssignment). When
-           needsNullCheck is false, the nested code is emitted unconditionally and no else default
-           assignment is generated.
+  purpose: surrounds the nested code with the checks of the given NullHandling and prints what happens otherwise.
+           It only prints the decision, the rules are in NullHandlingResolver.
 
-  parameters: needsNullCheck: whether to emit the null check
-              variableName:   the variable to check for null
-
-  requires: caller to satisfy the contract of elseDefaultAssignment (ext.defaultValueAssignment,
-            setExplicitlyToDefault/setExplicitlyToNull, ext.targetWriteAccessorName, ...)
+  parameters: handling:     the NullHandling
+              variableType: the type of the variable for the evaluated value
+              variableName: the variable for the evaluated value. If given, the variable is declared after the source
+                            check and before the value check
+              singleLineCheck: whether whitespace in the source check is collapsed. Only UpdateWrapper does this, it is
+                            visible for condition expressions with line breaks
 -->
-<#macro nullCheckWithElseDefaultAssignment needsNullCheck variableName>
-    <#if needsNullCheck >
-        if ( ${variableName} != null ) {
-            <#nested>
+<#macro nullHandling handling variableType="" variableName="" singleLineCheck=false>
+    <#if handling.sourceCheck??>
+        <#if singleLineCheck>
+        if ( <@compress single_line=true><@_presenceCheck check=handling.sourceCheck/></@compress> ) {
+        <#else>
+        if ( <@_presenceCheck check=handling.sourceCheck/> ) {
+        </#if>
+    </#if>
+    <#if variableName?has_content>
+        <@includeModel object=variableType/> ${variableName} = <@lib.handleAssignment/>;
+    </#if>
+    <#if handling.valueCheck??>
+        if ( <@_presenceCheck check=handling.valueCheck/> ) {
+    </#if>
+    <#nested>
+    <#if handling.valueCheck??>
         }
-        <@elseDefaultAssignment/>
-    <#else>
-        <#nested>
+        <@_otherwise handling=handling/>
+    </#if>
+    <#if handling.sourceCheck??>
+        }
+        <@_otherwise handling=handling/>
+    </#if>
+</#macro>
+<#--
+    local macro related to nullHandling
+-->
+<#macro _presenceCheck check><@includeModel object=check
+               targetPropertyName=ext.targetPropertyName
+               sourcePropertyName=ext.sourcePropertyName
+               targetType=ext.targetType/></#macro>
+<#--
+    local macro related to nullHandling
+-->
+<#macro _otherwise handling>
+    <#if handling.defaultValue>
+      else {
+        <@handeDefaultAssigment/>
+      }
+    <#elseif handling.clear>
+      else {
+        ${ext.targetBeanName}.${ext.targetReadAccessorName}.clear();
+      }
+    <#elseif handling.setToDefault || handling.setToNull>
+      else {
+        <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if handling.setToDefault><@lib.initTargetObject/><#else><#if mustCastForNull!false>(<@includeModel object=ext.targetType/>) </#if>${ext.targetType.null}</#if></@lib.handleWrite>;
+      }
     </#if>
 </#macro>
 <#--

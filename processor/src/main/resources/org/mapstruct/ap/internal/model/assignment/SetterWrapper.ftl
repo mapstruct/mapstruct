@@ -9,12 +9,7 @@
 <#import "../macro/CommonMacros.ftl" as lib>
 <@lib.handleExceptions>
     <@lib.sourceLocalVarAssignment/>
-    <@lib.handleSourceReferenceNullCheck>
-        <#if targetVariableName??>
-        <@includeModel object=targetType/> ${targetVariableName} = <@lib.handleAssignment/>;
-        </#if>
-        <@lib.nullCheckWithElseDefaultAssignment needsNullCheck=needsResultNullCheck variableName=targetVariableName!sourceReference>
-            <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if needsResultNullCheck><#if targetVariableName??>${targetVariableName}<#elseif sourceLocalVarName??>${sourceLocalVarName}<#else>${sourceReference}</#if><#else><@lib.handleAssignment/></#if></@lib.handleWrite>;
-        </@lib.nullCheckWithElseDefaultAssignment>
-    </@lib.handleSourceReferenceNullCheck>
+    <@lib.nullHandling handling=nullHandling variableType=targetType!"" variableName=targetVariableName!"">
+        <#if ext.targetBeanName?has_content>${ext.targetBeanName}.</#if>${ext.targetWriteAccessorName}<@lib.handleWrite><#if nullHandling.valueCheck??>${targetVariableName!sourceReference}<#else><@lib.handleAssignment/></#if></@lib.handleWrite>;
+    </@lib.nullHandling>
 </@lib.handleExceptions>

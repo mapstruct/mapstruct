@@ -35,7 +35,6 @@ import org.mapstruct.ap.internal.util.accessor.Nullability;
 import static org.mapstruct.ap.internal.gem.NullValueCheckStrategyGem.ALWAYS;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.IGNORE;
 import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_DEFAULT;
-import static org.mapstruct.ap.internal.gem.NullValuePropertyMappingStrategyGem.SET_TO_NULL;
 import static org.mapstruct.ap.internal.util.Collections.first;
 
 /**
@@ -76,6 +75,7 @@ public class CollectionAssignmentBuilder {
     private SourceRHS sourceRHS;
     private NullValueCheckStrategyGem nvcs;
     private NullValuePropertyMappingStrategyGem nvpms;
+    private boolean hasDefaultValueOrDefaultExpression;
     private boolean mustCastForNull;
 
     public CollectionAssignmentBuilder mappingBuilderContext(MappingBuilderContext ctx) {
@@ -138,6 +138,11 @@ public class CollectionAssignmentBuilder {
         return this;
     }
 
+    public CollectionAssignmentBuilder hasDefaultValueOrDefaultExpression(boolean hasDefaultValueOrDefaultExpression) {
+        this.hasDefaultValueOrDefaultExpression = hasDefaultValueOrDefaultExpression;
+        return this;
+    }
+
     public CollectionAssignmentBuilder mustCastForNull(boolean mustCastForNull) {
         this.mustCastForNull = mustCastForNull;
         return this;
@@ -173,9 +178,7 @@ public class CollectionAssignmentBuilder {
                     factoryMethod,
                     targetAccessorType.isFieldAssignment(),
                     targetType,
-                    true,
-                    nvpms == SET_TO_NULL && !targetType.isPrimitive(),
-                    nvpms == SET_TO_DEFAULT,
+                    nullHandlingResolver( nvpms ).forUpdate( result, true ),
                     false
                 );
             }
@@ -210,12 +213,9 @@ public class CollectionAssignmentBuilder {
                     result,
                     method.getThrownTypes(),
                     targetAccessorType.isFieldAssignment(),
-                    true,
-                    strategy == SET_TO_NULL,
-                    strategy == SET_TO_DEFAULT,
+                    nullHandlingResolver( strategy ).forSetter( result, true, null ),
                     mustCastForNull,
                     targetType,
-                    false,
                     null,
                     null
                 );
@@ -283,6 +283,18 @@ public class CollectionAssignmentBuilder {
         }
 
         return result;
+    }
+
+    private NullHandlingResolver nullHandlingResolver(NullValuePropertyMappingStrategyGem strategy) {
+        return new NullHandlingResolver(
+            ctx,
+            sourceRHS,
+            targetPropertyName,
+            targetType,
+            nvcs,
+            strategy,
+            hasDefaultValueOrDefaultExpression
+        );
     }
 
     private boolean canBeMappedOrDirectlyAssigned(Assignment result) {

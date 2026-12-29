@@ -11,6 +11,9 @@
     <#if presenceCheck_index != 0>
         ||
     </#if>
-    <@includeModel object=presenceCheck />
+    <@includeModel object=presenceCheck
+               targetPropertyName=ext.targetPropertyName
+               sourcePropertyName=ext.sourcePropertyName
+               targetType=ext.targetType/>
 </#list>
 </@compress>

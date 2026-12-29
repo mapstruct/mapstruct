@@ -22,12 +22,9 @@ import org.mapstruct.ap.internal.util.accessor.Nullability;
 public class SetterWrapper extends AssignmentWrapper {
 
     private final List<Type> thrownTypesToExclude;
-    private final boolean includeSourceNullCheck;
-    private final boolean setExplicitlyToNull;
-    private final boolean setExplicitlyToDefault;
+    private final NullHandling nullHandling;
     private final boolean mustCastForNull;
     private final Type nullCastType;
-    private final boolean needsResultNullCheck;
     private final String targetVariableName;
     private final Type returnType;
 
@@ -35,23 +32,17 @@ public class SetterWrapper extends AssignmentWrapper {
     public SetterWrapper(Assignment rhs,
                          List<Type> thrownTypesToExclude,
                          boolean fieldAssignment,
-                         boolean includeSourceNullCheck,
-                         boolean setExplicitlyToNull,
-                         boolean setExplicitlyToDefault,
+                         NullHandling nullHandling,
                          boolean mustCastForNull,
                          Type nullCastType,
-                         boolean needsResultNullCheck,
                          String targetVariableName,
                          Type returnType) {
     //CHECKSTYLE:ON
         super( rhs, fieldAssignment );
         this.thrownTypesToExclude = thrownTypesToExclude;
-        this.includeSourceNullCheck = includeSourceNullCheck;
-        this.setExplicitlyToDefault = setExplicitlyToDefault;
-        this.setExplicitlyToNull = setExplicitlyToNull;
+        this.nullHandling = nullHandling;
         this.mustCastForNull = mustCastForNull;
         this.nullCastType = nullCastType;
-        this.needsResultNullCheck = needsResultNullCheck;
         this.targetVariableName = targetVariableName;
         this.returnType = returnType;
     }
@@ -59,12 +50,9 @@ public class SetterWrapper extends AssignmentWrapper {
     public SetterWrapper(Assignment rhs, List<Type> thrownTypesToExclude, boolean fieldAssignment  ) {
         super( rhs, fieldAssignment );
         this.thrownTypesToExclude = thrownTypesToExclude;
-        this.includeSourceNullCheck = false;
-        this.setExplicitlyToNull = false;
-        this.setExplicitlyToDefault = false;
+        this.nullHandling = NullHandling.none();
         this.mustCastForNull = false;
         this.nullCastType = null;
-        this.needsResultNullCheck = false;
         this.targetVariableName = null;
         this.returnType = null;
     }
@@ -86,31 +74,23 @@ public class SetterWrapper extends AssignmentWrapper {
     @Override
     public Set<Type> getImportTypes() {
         Set<Type> imported = new HashSet<>( super.getImportTypes() );
-        if ( isSetExplicitlyToNull() && isMustCastForNull() ) {
+        if ( nullHandling.isImportForNull() && isMustCastForNull() ) {
             imported.add( nullCastType );
         }
-        if ( isSetExplicitlyToDefault() && nullCastType.getImplementationType() != null ) {
+        if ( nullHandling.isImportForDefault() && nullCastType.getImplementationType() != null ) {
             imported.addAll( nullCastType.getImplementationType().getImportTypes() );
         }
-        if ( isSetExplicitlyToDefault() && nullCastType.isEnumSet() ) {
+        if ( nullHandling.isImportForDefault() && nullCastType.isEnumSet() ) {
             imported.addAll( nullCastType.getImportTypes() );
         }
-        if ( needsResultNullCheck ) {
+        if ( nullHandling.getValueCheck() != null ) {
             imported.add( returnType );
         }
         return imported;
     }
 
-    public boolean isSetExplicitlyToNull() {
-        return setExplicitlyToNull;
-    }
-
-    public boolean isSetExplicitlyToDefault() {
-        return setExplicitlyToDefault;
-    }
-
-    public boolean isIncludeSourceNullCheck() {
-        return includeSourceNullCheck;
+    public NullHandling getNullHandling() {
+        return nullHandling;
     }
 
     public boolean isMustCastForNull() {
@@ -120,10 +100,6 @@ public class SetterWrapper extends AssignmentWrapper {
     @Override
     public Nullability getSourceNullability() {
        return Nullability.voidNullability();
-    }
-
-    public boolean isNeedsResultNullCheck() {
-        return needsResultNullCheck;
     }
 
     public String getTargetVariableName() {
