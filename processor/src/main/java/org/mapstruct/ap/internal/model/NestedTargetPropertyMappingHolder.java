@@ -8,6 +8,7 @@ package org.mapstruct.ap.internal.model;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -254,6 +255,36 @@ public class NestedTargetPropertyMappingHolder {
                         }
 
                         handledTargets.add( entryByTP.getKey() );
+                    }
+
+                    // The single target references with a nested source (e.g. source = "b.c") for which there
+                    // are no other mappings with a source. The entire source reference is the source of the forged
+                    // method and not only its first property.
+                    for ( Map.Entry<SourceReference, Set<MappingReference>> entryByNestedSource :
+                        groupedSourceReferences.groupedByNestedSourceReferences.entrySet() ) {
+                        MappingReferences sourceMappingRefs = new MappingReferences(
+                            entryByNestedSource.getValue(),
+                            multipleSourceParametersForTP,
+                            multipleSourceParametersForTP
+                        );
+
+                        SourceReference sourceRef = new SourceReference.BuilderFromSourceReference()
+                            .sourceParameter( sourceParameter )
+                            .sourceReference( entryByNestedSource.getKey() )
+                            .build();
+
+                        PropertyMapping propertyMapping = createPropertyMappingForNestedTarget(
+                            sourceMappingRefs,
+                            targetProperty,
+                            sourceRef,
+                            multipleSourceParametersForTP
+                        );
+
+                        if ( propertyMapping != null ) {
+                            propertyMappings.add( propertyMapping );
+                        }
+
+                        handledTargets.add( targetProperty );
                     }
 
                     handleSourceParameterMappings(
@@ -568,6 +599,21 @@ public class NestedTargetPropertyMappingHolder {
                     sourceParameter
                 );
 
+            // When there are no mappings with a source, a single target reference with a nested source
+            // (e.g. source = "b.c") cannot be grouped by its first property, as that would use "b" as the source
+            // of the target property. Such references are kept with their entire source reference.
+            Map<SourceReference, Set<MappingReference>> mappingsKeyedByNestedSource = new LinkedHashMap<>();
+            if ( hasNoMappings && singleTargetReferencesToUse != null ) {
+                Iterator<MappingReference> singleTargetReferencesIterator = singleTargetReferencesToUse.iterator();
+                while ( singleTargetReferencesIterator.hasNext() ) {
+                    SourceReference sourceReference = singleTargetReferencesIterator.next().getSourceReference();
+                    if ( sourceReference.getPropertyEntries().size() > 1 ) {
+                        mappingsKeyedByNestedSource.put( sourceReference, new LinkedHashSet<>( appliesToAll ) );
+                        singleTargetReferencesIterator.remove();
+                    }
+                }
+            }
+
             populateWithSingleTargetReferences(
                 mappingsKeyedByProperty,
                 singleTargetReferencesToUse,
@@ -586,12 +632,14 @@ public class NestedTargetPropertyMappingHolder {
                 nonNested.addAll( appliesToAll );
             }
             // Otherwise if the non-nested are empty, just pass them along so they can be processed later on
-            else if ( mappingsKeyedByProperty.isEmpty() && nonNested.isEmpty() ) {
+            else if ( mappingsKeyedByProperty.isEmpty() && nonNested.isEmpty()
+                && mappingsKeyedByNestedSource.isEmpty() ) {
                 notProcessedAppliesToAll.addAll( appliesToAll );
             }
 
             return new GroupedSourceReferences(
                 mappingsKeyedByProperty,
+                mappingsKeyedByNestedSource,
                 nonNested,
                 notProcessedAppliesToAll,
                 sourceParameterMappings
@@ -789,14 +837,17 @@ public class NestedTargetPropertyMappingHolder {
     private static class GroupedSourceReferences {
 
         private final Map<PropertyEntry, Set<MappingReference>> groupedBySourceReferences;
+        private final Map<SourceReference, Set<MappingReference>> groupedByNestedSourceReferences;
         private final Set<MappingReference> nonNested;
         private final Set<MappingReference> notProcessedAppliesToAll;
         private final Set<MappingReference> sourceParameterMappings;
 
         private GroupedSourceReferences(Map<PropertyEntry, Set<MappingReference>> groupedBySourceReferences,
+            Map<SourceReference, Set<MappingReference>> groupedByNestedSourceReferences,
             Set<MappingReference> nonNested, Set<MappingReference> notProcessedAppliesToAll,
             Set<MappingReference> sourceParameterMappings) {
             this.groupedBySourceReferences = groupedBySourceReferences;
+            this.groupedByNestedSourceReferences = groupedByNestedSourceReferences;
             this.nonNested = nonNested;
             this.notProcessedAppliesToAll = notProcessedAppliesToAll;
             this.sourceParameterMappings = sourceParameterMappings;
@@ -806,6 +857,7 @@ public class NestedTargetPropertyMappingHolder {
         @Override
         public String toString() {
             return "GroupedSourceReferences{" + "groupedBySourceReferences=" + groupedBySourceReferences
+                + ", groupedByNestedSourceReferences=" + groupedByNestedSourceReferences
                 + ", nonNested=" + nonNested + ", notProcessedAppliesToAll=" + notProcessedAppliesToAll
                 + ", sourceParameterMappings=" + sourceParameterMappings + '}';
         }
