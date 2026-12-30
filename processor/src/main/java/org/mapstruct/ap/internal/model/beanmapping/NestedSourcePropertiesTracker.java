@@ -5,10 +5,12 @@
  */
 package org.mapstruct.ap.internal.model.beanmapping;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.mapstruct.ap.internal.util.accessor.Accessor;
 
@@ -19,6 +21,7 @@ import org.mapstruct.ap.internal.util.accessor.Accessor;
 public class NestedSourcePropertiesTracker {
 
     private final Map<String, Map<String, Accessor>> unprocessedNestedProperties = new LinkedHashMap<>();
+    private final Set<String> completelyMapped = new HashSet<>();
 
     public void markAsProcessed(SourceReference sourceRef, Map<String, Accessor> unprocessedSourceProperties) {
         List<PropertyEntry> propertyEntries = sourceRef.getPropertyEntries();
@@ -26,11 +29,11 @@ public class NestedSourcePropertiesTracker {
             return;
         }
         unprocessedSourceProperties.remove( sourceRef.getShallowestPropertyName() );
-        if ( propertyEntries.size() == 1 ) {
-            // The whole nested bean was mapped, so none of its properties are unmapped
-            clear( sourceRef.getParameter().getName(), propertyEntries.get( 0 ).getName() );
-            return;
-        }
+        // The referenced property is mapped as a whole, so none of its own properties are unmapped
+        clear(
+            sourceRef.getParameter().getName(),
+            propertyEntries.stream().map( PropertyEntry::getName ).collect( Collectors.joining( "." ) )
+        );
         StringBuilder path = new StringBuilder();
         for ( int i = 0; i < propertyEntries.size() - 1; i++ ) {
             PropertyEntry entry = propertyEntries.get( i );
@@ -39,6 +42,9 @@ public class NestedSourcePropertiesTracker {
             }
             path.append( entry.getName() );
             String parentPath = path.toString();
+            if ( completelyMapped.contains( sourceRef.getParameter().getName() + ':' + parentPath ) ) {
+                return;
+            }
             Map<String, Accessor> nestedProperties = unprocessedNestedProperties.computeIfAbsent(
                 sourceRef.getParameter().getName() + ':' + parentPath,
                 key -> {
@@ -63,6 +69,7 @@ public class NestedSourcePropertiesTracker {
 
     public void clear(String parameterName, String propertyName) {
         String prefix = parameterName + ':' + propertyName;
+        completelyMapped.add( prefix );
         unprocessedNestedProperties.keySet()
             .removeIf( key -> key.equals( prefix ) || key.startsWith( prefix + '.' ) );
     }

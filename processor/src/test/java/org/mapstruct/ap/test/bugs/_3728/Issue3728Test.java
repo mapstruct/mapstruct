@@ -35,4 +35,30 @@ class Issue3728Test {
     @WithClasses({ Bean.class, NestedBean.class, BeanDto.class, Issue3728MapperIgnoringNested.class })
     void shouldNotReportIgnoredNestedSourceProperty() {
     }
+
+    @ProcessorTest
+    @WithClasses({ Bean.class, NestedBean.class, BeanDtoWithNested.class, Issue3728MapperWholeBeanFirst.class })
+    void shouldNotReportWhenWholeNestedBeanMappedBeforeNestedProperty() {
+    }
+
+    @ProcessorTest
+    @WithClasses({ Bean.class, NestedBean.class, BeanDtoWithNested.class, Issue3728MapperNestedPropertyFirst.class })
+    void shouldNotReportWhenNestedPropertyMappedBeforeWholeNestedBean() {
+    }
+
+    @ProcessorTest
+    @WithClasses({
+        BeanWithDeep.class, NestedDeepBean.class, DeepBean.class, BeanDtoWithDeep.class,
+        Issue3728MapperDeepWholeFirst.class
+    })
+    void shouldNotReportWhenWholeDeepBeanMappedBeforeDeepProperty() {
+    }
+
+    @ProcessorTest
+    @WithClasses({
+        BeanWithDeep.class, NestedDeepBean.class, DeepBean.class, BeanDtoWithDeep.class,
+        Issue3728MapperDeepPropertyFirst.class
+    })
+    void shouldNotReportWhenDeepPropertyMappedBeforeWholeDeepBean() {
+    }
 }
