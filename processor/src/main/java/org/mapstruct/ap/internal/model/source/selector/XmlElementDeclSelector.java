@@ -53,8 +53,19 @@ abstract class XmlElementDeclSelector implements MethodSelector {
         List<SelectedMethod<T>> nameMatches = new ArrayList<>();
         List<SelectedMethod<T>> scopeMatches = new ArrayList<>();
         List<SelectedMethod<T>> nameAndScopeMatches = new ArrayList<>();
-        XmlElementRefInfo xmlElementRefInfo =
-            findXmlElementRef( resultType, targetPropertyName );
+        XmlElementRefInfo xmlElementRefInfo = findXmlElementRef( resultType, targetPropertyName );
+        SelectionCriteria criteria = context.getSelectionCriteria();
+        boolean skipImplicitWrapping = xmlElementRefInfo == null
+            && targetPropertyName != null
+            && Object.class.getName().equals( context.getMappingTargetType().getFullyQualifiedName() )
+            && !criteria.hasQualfiers()
+            && criteria.getQualifyingResultType() == null
+            && criteria.isAllowDirect();
+        List<SelectedMethod<T>> remaining = skipImplicitWrapping ? new ArrayList<>( methods ) : methods;
+
+        if ( xmlElementRefInfo == null ) {
+            xmlElementRefInfo = new XmlElementRefInfo( targetPropertyName, resultType.getTypeMirror() );
+        }
 
         for ( SelectedMethod<T> candidate : methods ) {
             if ( !( candidate.getMethod() instanceof SourceMethod ) ) {
@@ -65,6 +76,12 @@ abstract class XmlElementDeclSelector implements MethodSelector {
             XmlElementDeclInfo xmlElementDeclInfo = getXmlElementDeclInfo( candidateMethod.getExecutable() );
 
             if ( xmlElementDeclInfo == null ) {
+                continue;
+            }
+
+            // A plain Object property can take the source value without a JAXB wrapper.
+            if ( skipImplicitWrapping ) {
+                remaining.remove( candidate );
                 continue;
             }
 
@@ -98,7 +115,7 @@ abstract class XmlElementDeclSelector implements MethodSelector {
             return nameMatches;
         }
         else {
-            return methods;
+            return remaining;
         }
     }
 
@@ -112,17 +129,16 @@ abstract class XmlElementDeclSelector implements MethodSelector {
      *
      * @param resultType starting point of the iteration
      * @param targetPropertyName name of the field we are looking for
-     * @return an XmlElementRefInfo containing the information
+     * @return the information from the annotation, or {@code null} if no reference is declared
      */
     private XmlElementRefInfo findXmlElementRef(Type resultType, String targetPropertyName) {
         TypeMirror startingMirror = resultType.getTypeMirror();
-        XmlElementRefInfo defaultInfo = new XmlElementRefInfo( targetPropertyName, startingMirror );
         if ( targetPropertyName == null ) {
             /*
              * sometimes MethodSelectors seem to be called with criteria.getTargetPropertyName() == null so we need to
              * avoid NPEs for that case.
              */
-            return defaultInfo;
+            return null;
         }
 
         TypeMirror currentMirror = startingMirror;
@@ -149,7 +165,7 @@ abstract class XmlElementDeclSelector implements MethodSelector {
             currentMirror = currentElement.getSuperclass();
             currentElement = (TypeElement) typeUtils.asElement( currentMirror );
         }
-        return defaultInfo;
+        return null;
     }
 
     abstract XmlElementDeclInfo getXmlElementDeclInfo(Element element);
