@@ -41,6 +41,7 @@ import org.mapstruct.ap.internal.model.PropertyMapping.JavaExpressionMappingBuil
 import org.mapstruct.ap.internal.model.PropertyMapping.PropertyMappingBuilder;
 import org.mapstruct.ap.internal.model.beanmapping.MappingReference;
 import org.mapstruct.ap.internal.model.beanmapping.MappingReferences;
+import org.mapstruct.ap.internal.model.beanmapping.NestedSourcePropertiesTracker;
 import org.mapstruct.ap.internal.model.beanmapping.SourceReference;
 import org.mapstruct.ap.internal.model.beanmapping.TargetReference;
 import org.mapstruct.ap.internal.model.common.Assignment;
@@ -120,6 +121,8 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
         private Map<String, Accessor> unprocessedConstructorProperties;
         private Map<String, Accessor> unprocessedTargetProperties;
         private Map<String, Accessor> unprocessedSourceProperties;
+        private final NestedSourcePropertiesTracker nestedSourceProperties = new NestedSourcePropertiesTracker();
+        private final Set<String> ignoredSourceProperties = new HashSet<>();
         private Set<String> missingIgnoredSourceProperties;
         private Set<String> redundantIgnoredSourceProperties;
         private Set<String> targetProperties;
@@ -316,8 +319,15 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                         .collect( Collectors.toSet() );
 
                 for ( String ignoreUnmapped : beanMapping.getIgnoreUnmappedSourceProperties() ) {
+                    ignoredSourceProperties.add( ignoreUnmapped );
                     // Track missing ignored properties (i.e. not in source class)
-                    if ( unprocessedSourceProperties.remove( ignoreUnmapped ) == null ) {
+                    String shallowest = ignoreUnmapped.contains( "." )
+                        ? ignoreUnmapped.substring( 0, ignoreUnmapped.indexOf( '.' ) )
+                        : ignoreUnmapped;
+                    boolean present = ignoreUnmapped.contains( "." )
+                        ? unprocessedSourceProperties.containsKey( shallowest )
+                        : unprocessedSourceProperties.remove( ignoreUnmapped ) != null;
+                    if ( !present ) {
                         missingIgnoredSourceProperties.add( ignoreUnmapped );
                     }
                     // Track redundant ignored properties (actually mapped despite being ignored)
@@ -774,6 +784,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                         unprocessedTargetProperties.remove( propertyName );
                         unprocessedConstructorProperties.remove( propertyName );
                         unprocessedSourceProperties.remove( propertyName );
+                        nestedSourceProperties.clear( propertyName );
                         iterator.remove();
                         propertyMappings.add( propertyMapping );
                         // If we found a mapping for the unprocessed property then stop
@@ -1325,10 +1336,10 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                         }
                     }
                     if ( mapping.getSourceReference() != null ) {
-                        String source = mapping.getSourceReference().getShallowestPropertyName();
-                        if ( source != null ) {
-                            unprocessedSourceProperties.remove( source );
-                        }
+                        nestedSourceProperties.markAsProcessed(
+                            mapping.getSourceReference(),
+                            unprocessedSourceProperties
+                        );
                     }
                 }
                 else {
@@ -1656,7 +1667,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                             ignoreSourceProperties( sourceParameter );
                         }
                         else {
-                            unprocessedSourceProperties.remove( sourceRef.getShallowestPropertyName() );
+                            nestedSourceProperties.markAsProcessed( sourceRef, unprocessedSourceProperties );
                         }
                     }
                     else {
@@ -1798,7 +1809,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                     propertyMappings.add( propertyMapping );
                 }
                 unprocessedDefinedTargets.remove( targetPropertyName );
-                unprocessedSourceProperties.remove( targetPropertyName );
+                nestedSourceProperties.markAsProcessed( sourceRef, unprocessedSourceProperties );
             }
         }
 
@@ -1857,6 +1868,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                     .getPropertyReadAccessors();
                 for ( String sourceProperty : readAccessors.keySet() ) {
                     unprocessedSourceProperties.remove( sourceProperty );
+                    nestedSourceProperties.clear( sourceParameter.getName(), sourceProperty );
                 }
             }
         }
@@ -1988,7 +2000,9 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
 
         private void reportErrorForUnmappedSourcePropertiesIfRequired() {
             ReportingPolicyGem unmappedSourcePolicy = getUnmappedSourcePolicy();
-            if ( !unprocessedSourceProperties.isEmpty() && unmappedSourcePolicy.requiresReport() ) {
+            Map<String, Accessor> unmappedSourceProperties = new LinkedHashMap<>( unprocessedSourceProperties );
+            nestedSourceProperties.addUnmappedTo( unmappedSourceProperties, ignoredSourceProperties );
+            if ( !unmappedSourceProperties.isEmpty() && unmappedSourcePolicy.requiresReport() ) {
                 Message unmappedPropertiesMsg;
                 Message unmappedForgedPropertiesMsg;
                 if ( unmappedSourcePolicy.getDiagnosticKind() == Diagnostic.Kind.ERROR ) {
@@ -2001,7 +2015,7 @@ public class BeanMappingMethod extends NormalTypeMappingMethod {
                 }
 
                 reportErrorForUnmappedProperties(
-                    unprocessedSourceProperties,
+                    unmappedSourceProperties,
                     unmappedPropertiesMsg,
                     unmappedForgedPropertiesMsg );
             }
