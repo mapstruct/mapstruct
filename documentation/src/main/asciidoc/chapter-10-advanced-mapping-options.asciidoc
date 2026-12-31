@@ -585,6 +585,48 @@ public class CarMapperImpl implements CarMapper {
 ----
 ====
 
+In an update mapping method, a `@Condition` method returning `false` does not by itself leave the target property untouched:
+as shown above, the generated `else` branch sets the target property to `null`.
+To preserve the existing value of the `@MappingTarget` instead, set `nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE`
+(on `@Mapper`, `@BeanMapping`, `@Mapping` or `@MapperConfig`, see <<mapping-result-for-null-properties>>).
+With `IGNORE`, no `else` branch is generated and the target property keeps its original value when the condition is not met:
+
+[source, java, linenums]
+----
+@Mapper(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+public interface CarMapper {
+
+    CarDto carToCarDto(Car car, @MappingTarget CarDto carDto);
+
+    @Condition
+    default boolean isNotEmpty(String value) {
+        return value != null && !value.isEmpty();
+    }
+}
+----
+
+[source, java, linenums]
+----
+// GENERATED CODE
+public class CarMapperImpl implements CarMapper {
+
+    @Override
+    public CarDto carToCarDto(Car car, CarDto carDto) {
+        if ( car == null ) {
+            return carDto;
+        }
+
+        if ( isNotEmpty( car.getOwner() ) ) {
+            carDto.setOwner( car.getOwner() );
+        }
+
+        // Mapping of other properties
+
+        return carDto;
+    }
+}
+----
+
 Additionally `@TargetPropertyName` or `@SourcePropertyName` of type `java.lang.String` can be used in custom condition check method:
 
 .Mapper using custom condition check method with `@TargetPropertyName` and `@SourcePropertyName`
@@ -656,6 +698,10 @@ If there is a custom `@Condition` method applicable for the property it will hav
 [NOTE]
 ====
 Methods annotated with `@Condition` in addition to the value of the source property can also have the source parameter as an input.
+The source parameter is identified by its type, so declare it with the type of the source parameter (or a supertype of it),
+next to the parameter for the source property value.
+A parameter of type `java.lang.Object` does not receive the source object: it is matched with the value of the source property instead,
+even when combined with `@SourcePropertyName`.
 A `@Condition` method that only has the source parameter as input is not applied to properties.
 Use `@SourceParameterCondition` to check the source parameter before mapping it.
 
